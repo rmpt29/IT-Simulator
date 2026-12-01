@@ -162,10 +162,15 @@ let BB;
 /* Drehung um die senkrechte Achse (nur Explosionszeichnung) */
 let ROT = { c: 1, s: 0, cx: 0, cy: 0 };
 const R2 = (x, y) => { const dx = x - ROT.cx, dy = y - ROT.cy; return [ROT.cx + dx * ROT.c - dy * ROT.s, ROT.cy + dx * ROT.s + dy * ROT.c]; };
-const dep = (x, y, z = 0) => { const [a, b] = R2(x, y); return a + b + z; };
-const vis = (nx, ny) => (nx * ROT.c - ny * ROT.s) + (nx * ROT.s + ny * ROT.c) > 1e-6;
+/* Kamera: Neigung (Elevation) wie beim Orbit in CAD-Programmen. Standard 35,26° = Isometrie */
+const ISO_E = Math.atan(1 / Math.SQRT2) * 180 / Math.PI, KZ = Math.sqrt(1.5);
+let CAM = null;
+function setCam(eDeg) { const e = eDeg * Math.PI / 180; CAM = { a: KZ / Math.SQRT2, b: KZ * Math.sin(e) / Math.SQRT2, c: KZ * Math.cos(e), se: Math.sin(e), ce: Math.cos(e) }; }
+setCam(ISO_E);
+const dep = (x, y, z = 0) => { const [a, b] = R2(x, y); return (a + b) / Math.SQRT2 * CAM.ce + z * CAM.se; };
+const vis = (nx, ny) => ((nx * ROT.c - ny * ROT.s) + (nx * ROT.s + ny * ROT.c)) * CAM.ce > 1e-6;
 const faceShade = (nx, ny) => -0.15 + 0.07 * ((nx * ROT.c - ny * ROT.s) - (nx * ROT.s + ny * ROT.c));
-const P = (x, y, z) => { [x, y] = R2(x, y); const p = [(x - y) * C, (x + y) * S0 - z]; if (BB) { BB.x0 = Math.min(BB.x0, p[0]); BB.x1 = Math.max(BB.x1, p[0]); BB.y0 = Math.min(BB.y0, p[1]); BB.y1 = Math.max(BB.y1, p[1]); } return p; };
+const P = (x, y, z) => { [x, y] = R2(x, y); const p = [(x - y) * CAM.a, (x + y) * CAM.b - z * CAM.c]; if (BB) { BB.x0 = Math.min(BB.x0, p[0]); BB.x1 = Math.max(BB.x1, p[0]); BB.y0 = Math.min(BB.y0, p[1]); BB.y1 = Math.max(BB.y1, p[1]); } return p; };
 const pts = a => a.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -179,12 +184,13 @@ function box(g, b, col, o = {}) {
   [[0, 1, [[x, y + d], [x + w, y + d]]], [1, 0, [[x + w, y], [x + w, y + d]]], [0, -1, [[x, y], [x + w, y]]], [-1, 0, [[x, y], [x, y + d]]]].forEach(([nx, ny, [a, b2]]) => {
     if (vis(nx, ny)) sv('polygon', { points: pts([P(a[0], a[1], z), P(b2[0], b2[1], z), P(b2[0], b2[1], z + h), P(a[0], a[1], z + h)]), fill: shade(col, faceShade(nx, ny)), ...st }, gg);
   });
-  sv('polygon', { points: pts([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)]), fill: shade(col, 0.12), ...st }, gg);
+  if (CAM.se > 1e-6) sv('polygon', { points: pts([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)]), fill: shade(col, 0.12), ...st }, gg);
+  else if (CAM.se < -1e-6) sv('polygon', { points: pts([P(x, y, z), P(x + w, y, z), P(x + w, y + d, z), P(x, y + d, z)]), fill: shade(col, -0.35), ...st }, gg);
   return gg;
 }
 /* Fläche als 2D-Koordinatensystem: Ursprung o, Achse u (+1 in u-Richtung), Achse v */
 const face = (g, o, u, v, show = true) => { const O = P(...o), U = P(...u), V = P(...v); return sv('g', { transform: `matrix(${U[0] - O[0]},${U[1] - O[1]},${V[0] - O[0]},${V[1] - O[1]},${O[0]},${O[1]})`, display: show ? null : 'none' }, g); };
-const top = (g, b) => { const z = b.z + b.h; return face(g, [b.x, b.y, z], [b.x + 1, b.y, z], [b.x, b.y + 1, z]); };
+const top = (g, b) => { const z = b.z + b.h; return face(g, [b.x, b.y, z], [b.x + 1, b.y, z], [b.x, b.y + 1, z], CAM.se > 1e-6); };
 const front = (g, b) => { const y = b.y + b.d, z = b.z + b.h; return face(g, [b.x, y, z], [b.x + 1, y, z], [b.x, y, z - 1], vis(0, 1)); };
 const side = (g, b) => { const x = b.x + b.w, y = b.y + b.d, z = b.z + b.h; return face(g, [x, y, z], [x, y - 1, z], [x, y, z - 1], vis(1, 0)); };
 function wire(g, b, o = {}) {
@@ -256,6 +262,7 @@ function ramSlots(lay, n, cpus) {
 }
 function drawBoard(g, b, board, cpu, qst, lay, used) {
   box(g, b, board.color);
+  if (CAM.se <= 0) return;
   const tp = top(g, b);
   for (let i = 1; i < 14; i++) sv('line', { x1: 4, y1: i * b.d / 14, x2: b.w - 4, y2: i * b.d / 14 + (i % 3) * 2, stroke: 'rgba(148,163,184,.08)', 'stroke-width': .6 }, tp);
   [[4, 4], [b.w - 6, 4], [4, b.d - 6], [b.w - 6, b.d - 6], [b.w / 2, 4], [b.w / 2, b.d - 6]].forEach(([x, y]) => sv('circle', { cx: x + 1, cy: y + 1, r: 1.8, fill: '#cbd5e1', stroke: '#64748b', 'stroke-width': .4 }, tp));
@@ -433,7 +440,7 @@ function portState(d, i) {
 function portLabel(d, i) { return d.type === 'firewall' ? NET.fwIfName(d, i) : d.ifaces[i].name; }
 
 /* ======================= Seite ======================= */
-const H = { sel: null, view: 'explode', t: 0.75, anim: null, rot: 0 };
+const H = { sel: null, view: 'explode', t: 0.75, anim: null, rot: 0, elev: ISO_E };
 function devices() { return NET.state().devices.filter(d => SUPPORTED.includes(d.type)); }
 function renderHW() {
   const page = $('#page-hardware'); if (!page || page.hidden) return;
@@ -451,6 +458,7 @@ function renderHW() {
   $('#hw-title').textContent = d ? `${d.name} · ${NET.TYPES[d.type].label}` : 'Hardware-Werkstatt';
   $$('#hw-viewtabs button').forEach(b => b.classList.toggle('active', b.dataset.v === H.view));
   $('#hw-explode-row').style.display = H.view === 'explode' ? '' : 'none';
+  $('#hw-gizmo').hidden = H.view !== 'explode';
   $('#hw-t').value = H.t; $('#hw-rot').value = H.rot;
   if (!d) { $('#hw-svg').innerHTML = ''; $('#hw-panel').innerHTML = ''; return; }
   const e = recompute(d);
@@ -473,21 +481,68 @@ function drawExplode(d, e) {
   const shadowRef = parts[0].b;
   const rcx = shadowRef.x + shadowRef.w / 2, rcy = shadowRef.y + shadowRef.d / 2, ra = (H.rot || 0) * Math.PI / 180;
   ROT = { c: Math.cos(ra), s: Math.sin(ra), cx: rcx, cy: rcy };
-  BB = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  /* Rahmen unabhängig von der Drehung: Kreis um alle Teile */
+  setCam(H.elev);
+  /* Rahmen unabhängig von der Blickrichtung: Kugel um alle Teile (bei Parallelprojektion immer ein Kreis) */
   let rad = 0, zTop = 0;
-  parts.forEach(p => { const b = p.b; [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.d], [b.x + b.w, b.y + b.d]].forEach(([x, y]) => { rad = Math.max(rad, Math.hypot(x - rcx, y - rcy)); }); zTop = Math.max(zTop, b.z + b.h); });
-  { const r0 = ROT; ROT = { c: 1, s: 0, cx: 0, cy: 0 }; for (let i = 0; i < 36; i++) { const a = i * Math.PI / 18, x = rcx + Math.cos(a) * rad, y = rcy + Math.sin(a) * rad; P(x, y, 0); P(x, y, zTop); } ROT = r0; }
-  const fixedFirst = { tray: 0, board: 1 };
-  const order = parts.map((p, i) => ({ p, i, k: p.key in fixedFirst ? -1e9 + fixedFirst[p.key] : p.key === 'cover' ? 1e9 : dep(p.b.x + p.b.w / 2, p.b.y + p.b.d / 2, p.b.z + p.b.h / 2) }));
+  parts.forEach(p => { const b = p.b; zTop = Math.max(zTop, b.z + b.h); });
+  const rcz = zTop / 2;
+  parts.forEach(p => { const b = p.b; [b.x, b.x + b.w].forEach(x => [b.y, b.y + b.d].forEach(y => [b.z, b.z + b.h].forEach(z => { rad = Math.max(rad, Math.hypot(x - rcx, y - rcy, z - rcz)); }))); });
+  const cc = P(rcx, rcy, rcz), rr = rad * KZ * 0.82;
+  BB = { x0: cc[0] - rr, y0: cc[1] - rr, x1: cc[0] + rr, y1: cc[1] + rr };
+  const below = CAM.se < 0;
+  const fixed = below ? { board: 1e9 - 2, tray: 1e9 - 1 } : { tray: -1e9, board: -1e9 + 1 };
+  const order = parts.map((p, i) => ({ p, i, k: p.key in fixed ? fixed[p.key] : p.key === 'cover' ? 1e9 : dep(p.b.x + p.b.w / 2, p.b.y + p.b.d / 2, p.b.z + p.b.h / 2) }));
   order.sort((a, b) => a.k - b.k || a.i - b.i);
-  const c0 = P(shadowRef.x + shadowRef.w / 2, shadowRef.y + shadowRef.d / 2, 0);
-  sv('ellipse', { cx: c0[0], cy: c0[1] + 10, rx: (shadowRef.w + shadowRef.d) * C * 0.5, ry: (shadowRef.w + shadowRef.d) * S0 * 0.42, fill: 'rgba(15,23,42,.14)' }, g);
+  if (CAM.se > 0.15 && CAM.se < 0.97) { const c0 = P(rcx, rcy, 0), r0 = (shadowRef.w + shadowRef.d) * 0.36 * KZ; sv('ellipse', { cx: c0[0], cy: c0[1] + 10, rx: r0, ry: r0 * CAM.se, fill: `rgba(15,23,42,${(0.14 * Math.min(1, (1 - CAM.se) * 3)).toFixed(3)})` }, g); }
   order.forEach(({ p }) => { const pg = sv('g', { class: 'hw-part', 'data-key': p.key }, g); p.draw(pg, p.b); if (p.label) sv('title', {}, pg).textContent = `${shortLabel(p, d)}: ${p.label}`; });
-  const pad = 30;
+  const pad = 10;
   H.vb = [BB.x0 - pad, BB.y0 - pad, BB.x1 - BB.x0 + pad * 2, BB.y1 - BB.y0 + pad * 2];
   svg.setAttribute('viewBox', H.vb.join(' '));
-  BB = null; ROT = { c: 1, s: 0, cx: 0, cy: 0 };
+  BB = null; ROT = { c: 1, s: 0, cx: 0, cy: 0 }; setCam(ISO_E);
+  drawGizmo();
+}
+
+/* ======================= Orientierungskugel (wie der ViewCube in CAD-Programmen) ======================= */
+const GZ_DIRS = [
+  { n: 'Oben', v: [0, 0, 1], yaw: -45, el: 90 }, { n: 'Unten', v: [0, 0, -1], yaw: -45, el: -90 },
+  { n: 'Vorne', v: [0, 1, 0], yaw: -45, el: 0 }, { n: 'Hinten', v: [0, -1, 0], yaw: 135, el: 0 },
+  { n: 'Rechts', v: [1, 0, 0], yaw: 45, el: 0 }, { n: 'Links', v: [-1, 0, 0], yaw: -135, el: 0 },
+];
+function gzProj(v) {
+  const a = (H.rot || 0) * Math.PI / 180, e = H.elev * Math.PI / 180;
+  const x = v[0] * Math.cos(a) - v[1] * Math.sin(a), y = v[0] * Math.sin(a) + v[1] * Math.cos(a), z = v[2];
+  const w = (x + y) / Math.SQRT2;
+  return { sx: (x - y) / Math.SQRT2, sy: w * Math.sin(e) - z * Math.cos(e), dp: w * Math.cos(e) + z * Math.sin(e) };
+}
+function drawGizmo() {
+  const gz = $('#hw-gizmo'); if (!gz) return;
+  gz.hidden = H.view !== 'explode';
+  const svg = gz.querySelector('svg'); svg.innerHTML = '';
+  const R = 44, c = 60;
+  const defs = sv('defs', {}, svg), rg = sv('radialGradient', { id: 'gzball', cx: '38%', cy: '32%', r: '75%' }, defs);
+  sv('stop', { offset: '0', 'stop-color': 'var(--gz-hi)' }, rg); sv('stop', { offset: '1', 'stop-color': 'var(--gz-lo)' }, rg);
+  sv('circle', { cx: c, cy: c, r: R, fill: 'url(#gzball)', class: 'gz-ball' }, svg);
+  /* Äquator (Boden) und Meridian */
+  const ring = f => { const p = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, q = gzProj(f(a)); p.push([c + q.sx * R, c + q.sy * R]); } sv('polyline', { points: pts(p), fill: 'none', class: 'gz-ring' }, svg); };
+  ring(a => [Math.cos(a), Math.sin(a), 0]); ring(a => [Math.cos(a), 0, Math.sin(a)]); ring(a => [0, Math.cos(a), Math.sin(a)]);
+  const items = GZ_DIRS.map(d => ({ d, q: gzProj(d.v) })).sort((a, b) => a.q.dp - b.q.dp);
+  const AX = { Rechts: '#ef4444', Vorne: '#22c55e', Oben: '#3b82f6' };
+  items.forEach(({ d, q }) => {
+    const x = c + q.sx * R, y = c + q.sy * R, back = q.dp < -0.05;
+    if (AX[d.n]) sv('line', { x1: c, y1: c, x2: x, y2: y, stroke: AX[d.n], 'stroke-width': 2.2, opacity: back ? .35 : .9 }, svg);
+    const bt = sv('g', { class: 'gz-btn' + (back ? ' back' : ''), 'data-dir': d.n, tabindex: 0 }, svg);
+    sv('circle', { cx: x, cy: y, r: back ? 6 : 8.5, class: 'gz-dot', style: AX[d.n] ? `fill:${AX[d.n]}` : '' }, bt);
+    if (!back) { const t_ = sv('text', { x, y: y - 11, 'text-anchor': 'middle', class: 'gz-txt' }, bt); t_.textContent = d.n; }
+    sv('title', {}, bt).textContent = `Ansicht von ${d.n.toLowerCase()}`;
+  });
+  $('#hw-gizmo-info').textContent = `${Math.round(H.rot)}° · ${Math.round(H.elev)}°`;
+}
+function animateView(yaw, el) {
+  if (H.viewAnim) cancelAnimationFrame(H.viewAnim);
+  const y0 = H.rot, e0 = H.elev; let dy = ((yaw - y0) % 360 + 540) % 360 - 180;
+  const t0 = performance.now();
+  const step = now => { const k = Math.min(1, (now - t0) / 450), f = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; H.rot = ((y0 + dy * f + 180) % 360 + 360) % 360 - 180; H.elev = e0 + (el - e0) * f; const d = H.sel && NET.byId(H.sel); if (d && H.view === 'explode') { drawExplode(d, recompute(d)); applyZoom(); $('#hw-rot').value = Math.round(H.rot); } H.viewAnim = k < 1 ? requestAnimationFrame(step) : null; };
+  H.viewAnim = requestAnimationFrame(step);
 }
 /* Kurze Namen für die Beschriftung in der Zeichnung (Details stehen rechts und im Tooltip) */
 const SHORT = { tray: 'Gehäuse', board: 'Mainboard', nvme: 'SSD', cpu: 'CPU', ram: 'RAM', pump: 'CPU-Kühler', cooler: 'CPU-Kühler', gpu: 'GPU', psu: 'Netzteil', drive: 'Laufwerke', fan: 'Lüfter', sfan: 'Lüfter', hs: 'Kühlkörper', sockinfo: 'Sockel 2 (leer)', raid: 'RAID-Controller', ocpcard: 'Netzwerkkarte', mem: 'RAM + Flash', ports: 'Ports' };
@@ -720,18 +775,24 @@ function bindZoom() {
     applyZoom();
   }, { passive: false });
   let drag = null, spin = null, spinRaf = null;
-  const redraw = () => { spinRaf = null; const d = H.sel && NET.byId(H.sel); if (!d || H.view !== 'explode') return; drawExplode(d, recompute(d)); applyZoom(); $('#hw-rot').value = H.rot; };
+  const redraw = () => { spinRaf = null; const d = H.sel && NET.byId(H.sel); if (!d || H.view !== 'explode') return; drawExplode(d, recompute(d)); applyZoom(); $('#hw-rot').value = Math.round(H.rot); };
   H.redraw = () => { if (!spinRaf) spinRaf = requestAnimationFrame(redraw); };
   svg.addEventListener('pointerdown', ev => {
     if (H.view !== 'explode' || ev.button !== 0 || (H.z.k !== 1 && !ev.shiftKey)) return;
-    spin = { x: ev.clientX, rot: H.rot }; svg.classList.add('rotating'); ev.preventDefault();
+    spin = { x: ev.clientX, y: ev.clientY, rot: H.rot, el: H.elev }; svg.classList.add('rotating'); ev.preventDefault();
   });
-  window.addEventListener('pointermove', ev => { if (!spin) return; let r = spin.rot + (ev.clientX - spin.x) * 0.5; r = ((r + 180) % 360 + 360) % 360 - 180; H.rot = Math.round(r); H.redraw(); });
+  window.addEventListener('pointermove', ev => { if (!spin) return; let r = spin.rot + (ev.clientX - spin.x) * 0.5; r = ((r + 180) % 360 + 360) % 360 - 180; H.rot = r; H.elev = Math.max(-90, Math.min(90, spin.el + (ev.clientY - spin.y) * 0.5)); H.redraw(); });
   window.addEventListener('pointerup', () => { if (spin) { spin = null; svg.classList.remove('rotating'); } });
   svg.addEventListener('pointerdown', ev => { if (H.view === 'front' || H.z.k === 1 || ev.button !== 0 || ev.shiftKey) return; drag = { x: ev.clientX, y: ev.clientY, cx: H.z.cx ?? H.vb[0] + H.vb[2] / 2, cy: H.z.cy ?? H.vb[1] + H.vb[3] / 2, sc: svgPoint(ev).sc }; svg.classList.add('panning'); });
   window.addEventListener('pointermove', ev => { if (!drag) return; H.z.cx = drag.cx - (ev.clientX - drag.x) / drag.sc; H.z.cy = drag.cy - (ev.clientY - drag.y) / drag.sc; applyZoom(); });
   window.addEventListener('pointerup', () => { drag = null; svg.classList.remove('panning'); });
-  svg.addEventListener('dblclick', () => { if (H.view === 'front') return; H.z = { k: 1, cx: null, cy: null }; if (H.view === 'explode' && H.rot) { H.rot = 0; H.redraw(); } else applyZoom(); });
+  svg.addEventListener('dblclick', () => { if (H.view === 'front') return; H.z = { k: 1, cx: null, cy: null }; if (H.view === 'explode' && (H.rot || Math.abs(H.elev - ISO_E) > .01)) animateView(0, ISO_E); else applyZoom(); });
+  /* Orientierungskugel: Ziehen dreht frei, Klick auf eine Richtung springt in diese Ansicht */
+  const gz = $('#hw-gizmo'); let gdrag = null;
+  gz.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; gdrag = { x: ev.clientX, y: ev.clientY, rot: H.rot, el: H.elev, moved: false, dir: ev.target.closest('[data-dir]')?.dataset.dir }; ev.preventDefault(); });
+  window.addEventListener('pointermove', ev => { if (!gdrag) return; const dx = ev.clientX - gdrag.x, dy = ev.clientY - gdrag.y; if (Math.abs(dx) + Math.abs(dy) > 3) gdrag.moved = true; if (!gdrag.moved) return; H.rot = ((gdrag.rot + dx * 1.2 + 180) % 360 + 360) % 360 - 180; H.elev = Math.max(-90, Math.min(90, gdrag.el + dy * 1.2)); H.redraw(); });
+  window.addEventListener('pointerup', () => { if (!gdrag) return; const g_ = gdrag; gdrag = null; if (!g_.moved && g_.dir) { const D = GZ_DIRS.find(x => x.n === g_.dir); animateView(D.el === 0 ? D.yaw : H.rot, D.el); } });
+  $('#hw-gizmo-home').addEventListener('click', () => animateView(0, ISO_E));
 }
 
 /* ======================= Rechte Seite: Bauteile und Prüfungen ======================= */
@@ -822,7 +883,7 @@ function bind() {
   $$('#hw-viewtabs button').forEach(b => b.addEventListener('click', () => { H.view = b.dataset.v; H.z = { k: 1, cx: null, cy: null }; renderHW(); }));
   $('#hw-t').addEventListener('input', e => { H.t = +e.target.value; renderHW(); });
   $('#hw-rot').addEventListener('input', e => { H.rot = +e.target.value; H.redraw(); });
-  $('#hw-rot0').addEventListener('click', () => { H.rot = 0; H.redraw(); });
+  $('#hw-rot0').addEventListener('click', () => animateView(0, ISO_E));
   $('#hw-anim').addEventListener('click', () => {
     if (H.anim) cancelAnimationFrame(H.anim);
     const from = H.t, to = H.t > 0.5 ? 0 : 1, t0 = performance.now();
@@ -834,6 +895,7 @@ function bind() {
 bind();
 X.openHardware = id => { H.sel = id; location.hash = '#hardware'; setTimeout(renderHW, 0); };
 X.renderHW = renderHW;
+X.hwView = (yaw, el) => { H.rot = yaw; H.elev = el; renderHW(); };
 X.hwEnsure = hwEnsure;
 if (location.hash === '#hardware') setTimeout(renderHW, 0);
 })();

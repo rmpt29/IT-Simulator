@@ -51,7 +51,7 @@ Doppelklick auf einen Server öffnet eine Verwaltungsoberfläche:
 Clients treten der Domäne bei, melden sich mit Kerberos an, bekommen GPOs, verbinden Laufwerke und drucken. Rechte und Gruppenrichtlinien werden dabei tatsächlich berechnet.
 
 ### Hardware-Werkstatt
-- Isometrische **Explosionszeichnung** von PC, Server, Switch, Router und Firewall, animiert auseinander- und zusammenbaubar, mit der Maus drehbar, Aufdruck der Steckplätze auf dem Mainboard (CPU, RAM, GPU, SSD …), Bauteilname beim Überfahren mit der Maus
+- Isometrische **Explosionszeichnung** von PC, Server, Switch, Router und Firewall, animiert auseinander- und zusammenbaubar, mit der Maus in alle Richtungen drehbar, Orientierungskugel mit Standardansichten (oben, vorne, rechts …), Aufdruck der Steckplätze auf dem Mainboard (CPU, RAM, GPU, SSD …), Bauteilname beim Überfahren mit der Maus
 - **Mainboard-Plan**: maßstabsgetreue Draufsicht nach echten Layouts (ATX, Micro-ATX, Dual-Sockel-Server) mit allen Steckplätzen und den eingebauten Teilen; Bauteile stecken auch in der Explosionszeichnung in ihren echten Plätzen (RAM in A2/B2, GPU im ersten x16-Slot, NVMe im M.2-Slot, RAID-Karte im Riser)
 - **Bauteile tauschen** (CPU, Mainboard, RAM, GPU, Netzteil, Kühler, Speicher, Gehäuse) mit Kompatibilitätsprüfung: Sockel, DDR4/DDR5, ECC-RDIMM, integrierte Grafik, Netzteilleistung, Formfaktor, Kühlleistung; Startfehler mit Kontroll-LEDs (CPU/DRAM/VGA/BOOT)
 - **Intel und AMD im Vergleich**: Sockel (LGA/PGA), Kernarten, Grafik, RAM, Server-CPUs (Xeon/EPYC)
