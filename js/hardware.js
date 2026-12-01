@@ -325,7 +325,10 @@ function drawBoard(g, b, board, cpu, qst, lay, used) {
   }
   items.filter(x => !x.label && !x.deco2).sort((p, q) => dep(p.b.x + p.b.w / 2, p.b.y + p.b.d / 2) - dep(q.b.x + q.b.w / 2, q.b.y + q.b.d / 2)).forEach(x => { const gg = box(g, x.b, x.col); if (x.deco) x.deco(g, x.b); });
   items.filter(x => x.deco2).forEach(x => x.f(g));
-  const t3 = top(g, b);
+  /* Beschriftung nur im explodierten Zustand (blendet zwischen 20 % und 50 % ein) */
+  const lop = Math.max(0, Math.min(1, (H.t - 0.2) / 0.3));
+  if (!lop) return;
+  const t3 = top(g, b); if (lop < 1) t3.setAttribute('opacity', lop.toFixed(2));
   items.filter(x => x.label).forEach(x => { const t_ = txt(t3, x.b.x - b.x + x.b.w / 2, x.b.y - b.y + x.b.d / 2 + x.dy, x.s, x.size, x.col || '#cbd5e1'); if (x.big) { t_.setAttribute('font-weight', 800); t_.setAttribute('letter-spacing', '0.04em'); } });
 }
 
