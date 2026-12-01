@@ -61,7 +61,7 @@ function toast(msg, err) {
 function hint(t) { $('#hint').textContent = t || ''; }
 
 /* ---------- Seiten ---------- */
-const PAGES = ['start', 'labor', 'lernpfade', 'fehlersuche', 'wochenaufgabe', 'server', 'hilfe'];
+const PAGES = ['start', 'labor', 'lernpfade', 'fehlersuche', 'wochenaufgabe', 'hardware', 'server', 'hilfe'];
 function route() {
   const p = (location.hash || '#start').slice(1);
   const page = PAGES.includes(p) ? p : 'start';
@@ -72,6 +72,7 @@ function route() {
   if (page === 'server') renderServers();
   if (page === 'wochenaufgabe') renderWeek();
   if (page === 'fehlersuche') renderTickets();
+  if (page === 'hardware') setTimeout(() => window.SEEPARK.renderHW?.(), 0);
 }
 window.addEventListener('hashchange', route);
 
@@ -111,11 +112,12 @@ function render() {
   ui.issues.forEach(i => { if (i.dev && lvl[i.dev] !== 'err') lvl[i.dev] = i.level; });
   G.devs.innerHTML = '';
   for (const d of S().devices) {
-    const g = sv('g', { class: `dev${ui.sel === d.id ? ' sel' : ''}${ui.pending === d.id ? ' pending' : ''}`, 'data-id': d.id, transform: `translate(${d.x},${d.y})` }, G.devs);
+    const g = sv('g', { class: `dev${ui.sel === d.id ? ' sel' : ''}${ui.pending === d.id ? ' pending' : ''}${NET.isUp(d) ? '' : ' off'}`, 'data-id': d.id, transform: `translate(${d.x},${d.y})` }, G.devs);
     let sub = [];
     if (NET.isHost(d)) sub.push(d.ifaces[0].ip ? `${d.ifaces[0].ip}${d.dhcp ? ' (DHCP)' : ''}` : (d.dhcp ? 'DHCP – keine Adresse' : 'keine IP'));
     if (d.type === 'router') sub = d.ifaces.filter(f => f.ip).map(f => `${f.name} ${f.ip}`);
     if (d.type === 'firewall') sub = d.ifaces.map((f, i) => f.ip ? `${NET.fwIfName(d, i)} ${f.ip}` : null).filter(Boolean);
+    if (!NET.isUp(d)) sub = [`⏻ ${d.hw?.state === 'fehler' ? 'Startfehler' : d.hw?.state === 'nostrom' ? 'kein Strom' : 'aus'}`, ...sub.slice(0, 1)];
     const badge = lvl[d.id] ? `<circle class="badge" cx="25" cy="-25" r="7" fill="${lvl[d.id] === 'err' ? '#dc2626' : '#d97706'}"/><text x="25" y="-21.5" text-anchor="middle" style="font:700 10px system-ui;fill:#fff">!</text>` : '';
     const user = d.loggedIn ? `<circle cx="-25" cy="-25" r="7" fill="#16a34a" class="badge"/><path d="M-28.5-21.5a3.5 3.5 0 0 1 7 0M-25-25.5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0" stroke="#fff" stroke-width="1.4" fill="none"/>` : '';
     g.innerHTML = `<rect class="ring" x="-35" y="-35" width="70" height="70" rx="18"/><rect class="tile" x="-28" y="-28" width="56" height="56" rx="14" fill="${TYPE_COLOR[d.type]}"/>${iconInner(d.type)}`
@@ -521,6 +523,7 @@ function playAnim(e, cb0) {
   setPark(null);
   if (!A.anim || document.hidden) { parkFor(e); setTimeout(cb, 0); return; }
   if (e.kind === 'frame') {
+    try { window.dispatchEvent(new CustomEvent('seepark-traffic', { detail: { paths: e.paths, color: e.color } })); } catch { /* egal */ }
     const paths = e.paths.map(p => p.map(h => NET.byId(h.id)).filter(Boolean)).filter(p => p.length > 1);
     if (!paths.length) { setTimeout(cb, 0); return; }
     const maxHops = Math.max(1, ...paths.map(p => p.length - 1));
@@ -742,6 +745,7 @@ function deviceInspector(box, d) {
 }
 function cfgTab(b, d) {
   b.append(fld('Gerätename', d.name, v => { d.name = v; }, { kind: 'name', reinspect: true }));
+  if (['pc', 'server', 'switch', 'router', 'firewall'].includes(d.type)) b.append(el('button', { style: 'width:100%;margin-bottom:10px', onclick: () => window.SEEPARK.openHardware(d.id) }, `🔧 Hardware ansehen${NET.isUp(d) ? '' : ' (Gerät ist aus!)'}`));
   if (NET.isHost(d)) {
     const f = d.ifaces[0];
     b.append(el('p', { class: 'tiny muted' }, `Netzwerkkarte: ${connText(d, 0)} · MAC ${f.mac}`));

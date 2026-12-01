@@ -50,6 +50,13 @@ Doppelklick auf einen Server öffnet eine Verwaltungsoberfläche:
 
 Clients treten der Domäne bei, melden sich mit Kerberos an, bekommen GPOs, verbinden Laufwerke und drucken. Rechte und Gruppenrichtlinien werden dabei tatsächlich berechnet.
 
+### Hardware-Werkstatt
+- Isometrische **Explosionszeichnung** von PC, Server, Switch, Router und Firewall, animiert auseinander- und zusammenbaubar, mit Beschriftung
+- **Bauteile tauschen** (CPU, Mainboard, RAM, GPU, Netzteil, Kühler, Speicher, Gehäuse) mit Kompatibilitätsprüfung: Sockel, DDR4/DDR5, ECC-RDIMM, integrierte Grafik, Netzteilleistung, Formfaktor, Kühlleistung; Startfehler mit Kontroll-LEDs (CPU/DRAM/VGA/BOOT)
+- **Intel und AMD im Vergleich**: Sockel (LGA/PGA), Kernarten, Grafik, RAM, Server-CPUs (Xeon/EPYC)
+- **Strom und LEDs**: Netzkabel an der Steckdosenleiste ein- und ausstecken, Einschalter, Power-, Festplatten-, Link- und Aktivitäts-LEDs, redundante Server-Netzteile
+- **Gekoppelt mit dem Labor**: Switch-Ports zeigen die Kabel aus dem Labor und blinken bei Verkehr; ausgeschaltete oder nicht startende Geräte sind im Labor offline
+
 ### Firewall (angelehnt an pfSense)
 - Schnittstellen WAN, LAN, OPT1 und OPT2 (umbenennbar, z. B. DMZ)
 - Regeln je Eingangsschnittstelle, von oben nach unten, sonst Standard-Sperrregel
@@ -68,6 +75,7 @@ Clients treten der Domäne bei, melden sich mit Kerberos an, bekommen GPOs, verb
 | **Netzwerk-Labor** | Der Simulator |
 | **Lernpfade** | 23 geführte Lektionen, davon 10 zur Firewall, mit automatisch geprüften Übungen und Projekten |
 | **Fehlersuche** | 23 Störungstickets in fünf Schwierigkeitsstufen (15 Netzwerk/Server, 8 Firewall). Geprüft wird die Funktion, nicht ein bestimmter Lösungsweg |
+| **Hardware** | Werkstatt mit Explosionszeichnung, Bauteiltausch, Strom und LEDs |
 | **Wochenaufgabe** | Einen frisch installierten Windows Server Tag für Tag einrichten. 34 Erfolgskontrollen werden automatisch abgehakt |
 | **Server & Dienste** | Server und IP-Adressplan aus dem Labor sowie die Soll-Konfiguration des Szenarios |
 | **Hilfe** | Bedienung, Befehle, Farben der Pakete |
@@ -89,6 +97,7 @@ css/style.css     Gestaltung (hell und dunkel)
 js/net.js         Engine: Geräte, Routing, Protokolle, Active Directory, Rechte, GPOs, Firewall, Vorlagen
 js/app.js         Oberfläche: Labor, Simulation, Konsole, Browser, Lernpfade, Tickets, Wochenaufgabe
 js/desktop.js     Server-Verwaltung und Firewall-Weboberfläche
+js/hardware.js    Hardware-Werkstatt: Explosionszeichnung, Bauteile, Strom und LEDs
 ```
 
 Reines HTML, CSS und JavaScript ohne Frameworks und ohne Build-Schritt. Die Engine (`js/net.js`) hängt nicht vom Browser ab und lässt sich auch mit einer JavaScript-Laufzeit wie `gjs` oder Node testen.

@@ -67,6 +67,7 @@ const eph = () => 49152 + Math.floor(Math.random() * 16000);
 const firstIP = d => (d.ifaces.find(f => ip2n(f.ip) !== null) || {}).ip || null;
 const hasIP = (d, n) => d.ifaces.some(f => ip2n(f.ip) === n);
 const isHost = d => d.type === 'pc' || d.type === 'server' || d.type === 'printer';
+const isUp = d => !d || !d.hw || d.hw.up !== false;
 const lines = t => String(t || '').split('\n').map(s => s.trim()).filter(s => s && !s.startsWith('#'));
 function parseRoutes(t) {
   return lines(t).map(l => {
@@ -152,6 +153,7 @@ function l2Endpoints(dev, idx) {
   const q = [{ n: start, path: [{ id: dev.id, out: idx }] }];
   while (q.length) {
     const { n, path } = q.shift();
+    if (!isUp(n.dev)) continue;
     if (n.dev.type !== 'switch') {
       if (n.dev.id !== dev.id) res.push({ dev: n.dev, idx: n.idx, path: path.concat([{ id: n.dev.id, in: n.idx }]) });
       continue;
@@ -504,6 +506,7 @@ function arp(sim, dev, idx, nhN, dstN) {
 function ipSend(sim, src, dstIP, pkt) {
   let dstN = ip2n(dstIP);
   if (dstN === null) { sim.fail(src, `Ungültige Zieladresse „${dstIP}“`, 'Eine IPv4-Adresse besteht aus vier Zahlen von 0 bis 255, getrennt durch Punkte.'); return { ok: false }; }
+  if (!isUp(src)) { sim.fail(src, `${src.name} ist ausgeschaltet`, `${src.name} hat keinen Strom, ist ausgeschaltet oder startet nicht (Hardware-Werkstatt). Ein ausgeschaltetes Gerät sendet nichts.`); return { ok: false }; }
   let cur = src, ttl = isL3(src) ? 255 : 128, srcIP = pkt.srcIP, first = true;
   const trail = [];
   for (let n = 0; n < 24; n++) {
@@ -1069,6 +1072,7 @@ const HELP = {
 };
 function runCommand(sim, d, line) {
   const raw = String(line).trim(); if (!raw) return;
+  if (!isUp(d) && !/^(cls|clear)$/i.test(raw)) { sim.print(`${d.name} ist ausgeschaltet oder startet nicht.`, d.hw?.reason ? `Grund: ${d.hw.reason}` : '', 'Öffne die Hardware-Werkstatt: Strom anschließen, einschalten und Bauteile prüfen.'); return; }
   const [cmd0, ...args] = raw.split(/\s+/); const cmd = cmd0.toLowerCase(); const a1 = (args[0] || '').toLowerCase();
   if (cmd === 'cls' || cmd === 'clear') { sim.clear = true; return; }
   if ((cmd === 'help' || cmd === '?' || cmd === 'hilfe') && d.type !== 'firewall') { sim.print(...HELP[d.type === 'router' ? 'router' : d.type === 'switch' ? 'switch' : 'host']); if (d.type === 'server') sim.print(...HELP.server); return; }
@@ -1219,6 +1223,7 @@ function check() {
   const out = [], seen = {};
   const add = (level, d, msg) => out.push({ level, dev: d?.id, name: d?.name || '', msg });
   S.devices.forEach(d => {
+    if (!isUp(d)) add('err', d, `ist ausgeschaltet oder startet nicht${d.hw?.reason ? ' (' + d.hw.reason + ')' : ''}.`);
     if (d.type !== 'switch' && !d.ifaces.some((_, i) => linkAt(d.id, i))) add('warn', d, 'ist nicht verkabelt.');
     d.ifaces.forEach(f => {
       if (f.ip && ip2n(f.ip) === null) add('err', d, `hat eine ungültige IP-Adresse „${f.ip}“.`);
@@ -1503,7 +1508,7 @@ function load(obj) {
 
 return {
   TYPES, COLORS, RIGHTS, RANK, SPECIALS, GP_SETTINGS, ALL_TOOLS, state: () => S, byId, byName, uid, ip2n, n2ip, parsePrefix, maskStr, sameNet, makeDevice, connect,
-  isL3, FW_IF, fwRule, fwIfName, fwRuleText, fwSpecText, isPrivate,
+  isUp, isL3, FW_IF, fwRule, fwIfName, fwRuleText, fwSpecText, isPrivate,
   removeDevice, removeLink, neighbor, linkAt, l2Endpoints, firstIP, isHost, Sim, runCommand, ipconfigText, routeTable, dhcp, release, check, PRESETS,
   serialize, load, resetL2, scopesOf, dhcpAllowed, dnsAnswer, dynamicRecords, domainDC, dirOf, netbiosOf, newDir, ouPath, ouLabel, ouByPath, addOU,
   principalsOfDir, findUser, findGroup, findComputer, groupMembersOf, gpResult, folderByPath, folderById, childFolders, addFolder, removeFolder,
