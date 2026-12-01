@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intranet Klinik am Seepark</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e7490'/%3E%3Cpath d='M6 20c3-3 5-3 8 0s5 3 8 0 4-2 4-2' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3Cpath d='M16 6v8M12 10h8' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#start" aria-label="Startseite">
+    <svg viewBox="0 0 40 40" class="logo" aria-hidden="true"><rect width="40" height="40" rx="10" fill="currentColor"/><path d="M7 26c4-4 7-4 11 0s7 4 11 0 5-3 5-3" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M20 7v10M15 12h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+    <span><b>Klinik am Seepark</b><small>Intranet</small></span>
+  </a>
+  <nav class="nav" id="nav">
+    <a href="#start" data-page="start">Start</a>
+    <a href="#labor" data-page="labor">Netzwerk-Labor</a>
+    <a href="#lernpfade" data-page="lernpfade">Lernpfade</a>
+    <a href="#fehlersuche" data-page="fehlersuche">Fehlersuche</a>
+    <a href="#wochenaufgabe" data-page="wochenaufgabe">Wochenaufgabe</a>
+    <a href="#server" data-page="server">Server &amp; Dienste</a>
+    <a href="#hilfe" data-page="hilfe">Hilfe</a>
+  </nav>
+</header>
+
+<main>
+<!-- ================= START ================= -->
+<section id="page-start" class="page">
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <p class="eyebrow">Guten Tag!</p>
+        <h1>Willkommen im Intranet der Klinik am Seepark</h1>
+        <p class="lead">Hier findest du alles rund um unsere IT: das Netzwerk zum Ausprobieren, Schritt-für-Schritt-Lernpfade und die Konfiguration unserer Server.</p>
+        <div class="hero-actions">
+          <a class="btn primary" href="#labor">Netzwerk-Labor öffnen</a>
+          <a class="btn" href="#lernpfade">Mit einem Lernpfad starten</a>
+        </div>
+      </div>
+      <svg class="hero-art" viewBox="0 0 320 200" aria-hidden="true">
+        <defs><linearGradient id="lake" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand-soft)"/><stop offset="1" stop-color="var(--brand)"/></linearGradient></defs>
+        <rect x="0" y="120" width="320" height="80" rx="14" fill="url(#lake)" opacity=".55"/>
+        <path d="M10 150c20-12 40-12 60 0s40 12 60 0 40-12 60 0 40 12 60 0 40-12 60 0" stroke="var(--surface)" stroke-width="3" fill="none" opacity=".8"/>
+        <rect x="70" y="40" width="120" height="85" rx="6" fill="var(--surface)" stroke="var(--brand)" stroke-width="3"/>
+        <rect x="190" y="65" width="70" height="60" rx="6" fill="var(--surface)" stroke="var(--brand)" stroke-width="3"/>
+        <g fill="var(--brand-soft)"><rect x="85" y="55" width="18" height="14" rx="2"/><rect x="111" y="55" width="18" height="14" rx="2"/><rect x="137" y="55" width="18" height="14" rx="2"/><rect x="163" y="55" width="14" height="14" rx="2"/><rect x="85" y="80" width="18" height="14" rx="2"/><rect x="137" y="80" width="18" height="14" rx="2"/><rect x="163" y="80" width="14" height="14" rx="2"/><rect x="202" y="78" width="16" height="12" rx="2"/><rect x="230" y="78" width="16" height="12" rx="2"/></g>
+        <rect x="113" y="98" width="30" height="27" rx="3" fill="var(--brand)"/>
+        <path d="M128 12v20M118 22h20" stroke="#dc2626" stroke-width="6" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="grid3">
+      <article class="card">
+        <h2>Neuigkeiten</h2>
+        <ul class="news">
+          <li><time>Mo</time><div><b>Zentrale Anmeldung kommt</b><span>Alle Klinik-PCs werden in die Domäne seepark.local aufgenommen. Ihr meldet euch dann überall mit demselben Konto an.</span></div></li>
+          <li><time>Mi</time><div><b>Laufwerk S: für alle Abteilungen</b><span>Dokumente bitte nicht mehr auf USB-Sticks speichern, sondern im Abteilungsordner auf S:.</span></div></li>
+          <li><time>Sa</time><div><b>Wartung im Serverraum</b><span>Samstag von 6 bis 8 Uhr kann es kurze Unterbrechungen geben.</span></div></li>
+        </ul>
+      </article>
+      <article class="card">
+        <h2>Systemstatus</h2>
+        <p class="muted small">Live aus dem Netzwerk-Labor</p>
+        <ul class="status" id="status-list"></ul>
+      </article>
+      <article class="card">
+        <h2>IT-Service</h2>
+        <div class="contact"><div class="avatar">LS</div><div><b>Lena Schulz</b><span>IT-Abteilung · Durchwahl 210</span></div></div>
+        <p class="small">Bitte meldet Störungen mit Rechnername (steht auf dem Aufkleber, z. B. <code>CL-ST1-01</code>) und einer kurzen Beschreibung.</p>
+        <h3>Schnellzugriff</h3>
+        <div class="quick">
+          <a href="#labor">Netzwerk-Labor</a><a href="#lernpfade">Lernpfade</a><a href="#server">Server &amp; Dienste</a><a href="#hilfe">Hilfe</a>
+        </div>
+      </article>
+    </div>
+    <p class="foot">Lernumgebung · Die Klinik am Seepark und alle Personen sind frei erfunden.</p>
+  </div>
+</section>
+
+<!-- ================= LABOR ================= -->
+<section id="page-labor" class="page lab" hidden>
+  <aside class="lab-left">
+    <h3>Geräte</h3>
+    <p class="muted tiny">Ziehen oder anklicken</p>
+    <div class="palette" id="palette"></div>
+    <h3>Werkzeuge</h3>
+    <div class="tools" id="tools">
+      <button data-tool="select" class="active" title="Geräte auswählen und verschieben">Auswählen <kbd>V</kbd></button>
+      <button data-tool="cable" title="Zwei Geräte nacheinander anklicken">Kabel <kbd>K</kbd></button>
+      <button data-tool="packet" title="Absender und Ziel anklicken">Paket senden <kbd>P</kbd></button>
+      <button data-tool="zone" title="Rahmen für einen Bereich (z. B. Abteilung) aufziehen und beschriften">Bereich <kbd>B</kbd></button>
+      <button data-tool="delete" title="Gerät, Kabel oder Bereich anklicken">Löschen <kbd>Entf</kbd></button>
+    </div>
+    <h3>Netz</h3>
+    <label class="tiny muted" for="preset">Vorlage</label>
+    <div class="row">
+      <select id="preset">
+        <option value="klinik">Klinik gesamt (2 Netze)</option>
+        <option value="firewall">Klinik mit Firewall und DMZ</option>
+        <option value="test">Testumgebung (fertig eingerichtet)</option>
+        <option value="woche">Wochenaufgabe: frischer Server</option>
+        <option value="leer">Leeres Netz</option>
+      </select>
+      <button id="btn-preset">Laden</button>
+    </div>
+    <div class="col">
+      <button id="btn-check">Netzwerk prüfen</button>
+      <button id="btn-fit">Ansicht einpassen</button>
+      <button id="btn-export">Exportieren (.json)</button>
+      <label class="btn" tabindex="0">Importieren<input type="file" id="file-import" accept=".json,application/json" hidden></label>
+    </div>
+  </aside>
+
+  <div class="lab-center">
+    <div class="canvas-wrap" id="canvas-wrap">
+      <svg id="canvas" aria-label="Netzwerkplan">
+        <defs>
+          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" class="griddot"/></pattern>
+        </defs>
+        <rect id="bg" x="-5000" y="-5000" width="10000" height="10000" fill="url(#grid)"/>
+        <g id="world"><g id="zones"></g><g id="links"></g><g id="park"></g><g id="devs"></g><g id="pkts"></g></g>
+      </svg>
+      <div class="hint" id="hint"></div>
+      <div class="lesson-box" id="lesson-box" hidden></div>
+      <div class="pkt-menu" id="pkt-menu" hidden></div>
+      <div class="zoom">
+        <button id="zoom-in" title="Vergrößern">+</button><button id="zoom-out" title="Verkleinern">−</button>
+      </div>
+    </div>
+    <div class="rz rz-y" id="rz-sim" title="Ziehen: Simulationsleiste höher oder niedriger · Doppelklick: Standard"><span class="grip"></span></div>
+    <div class="simbar">
+      <div class="sim-controls">
+        <b>Simulation</b>
+        <button id="sim-play" class="primary" title="Abspielen / Pause">⏸ Pause</button>
+        <button id="sim-step" title="Nächster Schritt">⏭ Schritt</button>
+        <button id="sim-stop" title="Laufenden Paketablauf abbrechen (Esc)">⏹ Abbrechen</button>
+        <label class="tiny">Tempo <input type="range" id="sim-speed" min="0.25" max="3" step="0.25" value="1"></label>
+        <label class="tiny"><input type="checkbox" id="sim-arp" checked> ARP zeigen</label>
+        <label class="tiny"><input type="checkbox" id="sim-anim" checked> Animation</label>
+        <button id="sim-clear" title="Ereignisliste leeren">Liste leeren</button>
+        <span class="legend" id="legend"></span>
+      </div>
+      <div class="sim-body">
+        <div class="rz rz-x" id="rz-ev" title="Ziehen: Aufteilung Ereignisliste / Details · Doppelklick: Standard"></div>
+        <div class="events" id="events"><p class="muted small pad">Noch keine Pakete. Wähle „Paket senden“, tippe einen Befehl in die Konsole eines Geräts oder starte einen Lernpfad.</p></div>
+        <div class="detail" id="detail"><p class="muted small">Klicke auf ein Ereignis, um den Inhalt des Pakets Schicht für Schicht zu sehen.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="lab-right" id="inspector"></aside>
+  <div class="rz rz-x" id="rz-insp" title="Ziehen: Seitenleiste breiter oder schmaler · Doppelklick: Standard"></div>
+</section>
+
+<!-- ================= LERNPFADE ================= -->
+<section id="page-lernpfade" class="page" hidden>
+  <div class="wrap">
+    <h1>Lernpfade</h1>
+    <p class="lead">Jeder Lernpfad lädt das Klinik-Netz, startet einen Vorgang und zeigt ihn Paket für Paket. Unten im Labor erklärt jeder Schritt, was gerade passiert. Mit „Pause“ und „Schritt“ gehst du in deinem Tempo durch. Der zweite Teil behandelt die Firewall: Regeln, Zustandstabelle, DMZ, NAT und Port-Weiterleitung – mit zwei Übungen, die automatisch geprüft werden.</p>
+    <div class="lessons" id="lessons"></div>
+  </div>
+</section>
+
+<!-- ================= FEHLERSUCHE ================= -->
+<section id="page-fehlersuche" class="page" hidden>
+  <div class="wrap">
+    <h1>Fehlersuche: Störungstickets</h1>
+    <p class="lead">Im Klinik-Netz ist etwas kaputt. Jedes Ticket beschreibt nur, was die Anwender bemerken – die Ursache findest du selbst: im Netzwerk-Labor, in der Konsole und in der Serververwaltung. „Prüfen“ testet wie nach einem Neustart der PCs, ob wieder alles funktioniert. Es zählt das Ergebnis, nicht ein bestimmter Lösungsweg.</p>
+    <div class="ticket-filter" id="ticket-filter"></div>
+    <div class="lessons" id="tickets"></div>
+    <p class="small muted">Vorgehen wie im echten Support: Fehler nachstellen → eingrenzen (Kabel, IP, Gateway, DNS, Dienst, Rechte) → beheben → testen. Die Tickets der Stufen 4 und 5 enthalten mehrere Fehler oder Fehler, die „Netzwerk prüfen“ nicht findet. Die Firewall-Tickets nutzen die Vorlage „Klinik mit Firewall und DMZ“ – dort hilft vor allem das Systemprotokoll der Firewall.</p>
+  </div>
+</section>
+
+<!-- ================= WOCHENAUFGABE ================= -->
+<section id="page-wochenaufgabe" class="page" hidden>
+  <div class="wrap">
+    <h1>Wochenaufgabe im Simulator</h1>
+    <p class="lead">Richte den Server der Klinik am Seepark Tag für Tag ein – mit Server-Manager, Active Directory, DHCP, Datenträgern, Freigaben, Druckserver und Gruppenrichtlinien. Die Erfolgskontrollen aus dem Szenario werden hier automatisch geprüft.</p>
+    <div class="grid2" id="week"></div>
+    <p class="small muted">So geht es: „Mit frischem Server starten“ lädt einen neu installierten Windows Server (Name WIN-…, Adresse per DHCP) und einen Windows-11-Client. Doppelklick auf den Server öffnet die Serververwaltung, der Client wird über seine Konsole und den Reiter „Konfiguration“ bedient.</p>
+  </div>
+</section>
+
+<!-- ================= SERVER ================= -->
+<section id="page-server" class="page" hidden>
+  <div class="wrap">
+    <h1>Server &amp; Dienste</h1>
+    <p class="lead">Oben siehst du, was gerade im Netzwerk-Labor eingerichtet ist. Darunter steht die Soll-Konfiguration aus dem Szenario der Woche.</p>
+    <h2>Server im Labor</h2>
+    <div class="srv-grid" id="srv-dynamic"></div>
+
+    <h2>Soll-Konfiguration DC01 (Szenario)</h2>
+    <div class="grid2">
+      <article class="card">
+        <h3>Grundwerte</h3>
+        <table class="tbl">
+          <tr><th>Servername</th><td>DC01 (Windows Server 2025)</td></tr>
+          <tr><th>IP-Adresse</th><td>192.168.10.10/24 (statisch)</td></tr>
+          <tr><th>Gateway</th><td>192.168.10.1</td></tr>
+          <tr><th>DNS-Server</th><td>192.168.10.10 (er selbst)</td></tr>
+          <tr><th>Domäne</th><td>seepark.local (NetBIOS SEEPARK)</td></tr>
+          <tr><th>DHCP-Bereich</th><td>192.168.10.100 – 192.168.10.200<br><span class="muted small">Optionen: Router .1, DNS .10, Suffix seepark.local</span></td></tr>
+          <tr><th>Datenfestplatte</th><td>20 GB, Laufwerk E:, „Daten“</td></tr>
+          <tr><th>Drucker</th><td>Stationsdrucker-1, 192.168.10.50</td></tr>
+          <tr><th>Client</th><td>CL-ST1-01 (Windows 11)</td></tr>
+        </table>
+      </article>
+      <article class="card">
+        <h3>Rollen und Features nach Tag</h3>
+        <table class="tbl">
+          <tr><th>Tag 1</th><td>Active Directory-Domänendienste, DHCP-Server</td></tr>
+          <tr><th>Tag 2</th><td>DNS-Server (kommt beim Heraufstufen automatisch)</td></tr>
+          <tr><th>Tag 3</th><td>Datei- und Speicherdienste → Dateiserver, optional Ressourcen-Manager (FSRM) für Kontingente</td></tr>
+          <tr><th>Tag 4</th><td>Druck- und Dokumentdienste → Druckserver</td></tr>
+          <tr><th>Features</th><td>Verwaltungstools kommen mit den Rollen (Gruppenrichtlinienverwaltung, AD-/DHCP-/DNS-Tools, Druckverwaltung)</td></tr>
+          <tr><th>Nicht nötig</th><td>IIS, Hyper-V, WSUS, Remotedesktopdienste. Schattenkopien sind keine Rolle.</td></tr>
+        </table>
+      </article>
+      <article class="card">
+        <h3>Organisationseinheiten</h3>
+        <pre class="tree">seepark.local
+└─ Klinik
+   ├─ Benutzer
+   ├─ Gruppen
+   └─ Computer</pre>
+        <h3>Benutzer</h3>
+        <table class="tbl">
+          <tr><th>Name</th><th>Anmeldename</th><th>Gruppen</th></tr>
+          <tr><td>Lena Schulz</td><td>l.schulz</td><td>IT</td></tr>
+          <tr><td>Lena Schulz (Admin)</td><td>adm.l.schulz</td><td>Domänen-Admins</td></tr>
+          <tr><td>Max Becker</td><td>m.becker</td><td>Station 1</td></tr>
+          <tr><td>Sara Yilmaz</td><td>s.yilmaz</td><td>Station 2, Stationsleitung</td></tr>
+        </table>
+        <p class="small muted">Alle Gruppen: Global, Sicherheit.</p>
+      </article>
+      <article class="card">
+        <h3>Freigabe und NTFS-Rechte</h3>
+        <p class="small">Freigabe <code>\\DC01\Abteilungen</code> → <code>E:\Abteilungen</code>, Freigaberecht „Ändern“ für Authentifizierte Benutzer.</p>
+        <table class="tbl">
+          <tr><th>Ordner</th><th>Gruppe</th><th>NTFS-Recht</th></tr>
+          <tr><td>Abteilungen</td><td>Authentifizierte Benutzer</td><td>Lesen, nur dieser Ordner</td></tr>
+          <tr><td>Abteilungen</td><td>Administratoren</td><td>Vollzugriff</td></tr>
+          <tr><td>IT</td><td>IT</td><td>Ändern</td></tr>
+          <tr><td>Stationen</td><td>Station 1, Station 2, Stationsleitung</td><td>Lesen, nur dieser Ordner</td></tr>
+          <tr><td>Station 1</td><td>Station 1, Stationsleitung</td><td>Ändern</td></tr>
+          <tr><td>Station 2</td><td>Station 2, Stationsleitung</td><td>Ändern</td></tr>
+        </table>
+      </article>
+      <article class="card wide">
+        <h3>Gruppenrichtlinien</h3>
+        <table class="tbl">
+          <tr><th>GPO</th><th>Verknüpft mit</th><th>Wirkung</th></tr>
+          <tr><td>Laufwerke Abteilungen</td><td>Klinik → Benutzer</td><td>Laufwerk S: → <code>\\DC01\Abteilungen</code> (Aktion „Aktualisieren“)</td></tr>
+          <tr><td>Drucker Station 1</td><td>Klinik → Benutzer</td><td><code>\\DC01\Stationsdrucker-1</code>, Zielgruppe Station 1</td></tr>
+          <tr><td>Ideen</td><td>–</td><td>Bildschirmsperre nach 10 Min., Kennwortrichtlinie, USB-Speicher sperren, einheitlicher Hintergrund, Windows Update</td></tr>
+        </table>
+        <p class="small muted">Prüfen auf dem Client: <code>gpupdate /force</code>, ab- und anmelden, <code>gpresult /r</code>.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= HILFE ================= -->
+<section id="page-hilfe" class="page" hidden>
+  <div class="wrap">
+    <h1>Hilfe zum Netzwerk-Labor</h1>
+    <div class="grid2">
+      <article class="card">
+        <h3>Netz aufbauen</h3>
+        <ol class="steps">
+          <li>Ziehe Geräte aus der linken Leiste auf die Fläche oder klicke sie an.</li>
+          <li>Wähle <b>Kabel</b> (<kbd>K</kbd>) und klicke nacheinander zwei Geräte an. Der nächste freie Port wird belegt.</li>
+          <li>Klicke ein Gerät mit <b>Auswählen</b> (<kbd>V</kbd>) an. Rechts stellst du Name, IP-Adresse, Gateway, DNS und bei Servern die Rollen ein.</li>
+          <li><b>Netzwerk prüfen</b> findet typische Fehler wie IP-Konflikte oder ein falsches Gateway.</li>
+          <li>Mit <b>Bereich</b> (<kbd>B</kbd>) ziehst du einen beschrifteten Rahmen um eine Abteilung oder ein Netz. Mit „Auswählen“ verschieben, am Griff unten rechts vergrößern, rechts Beschriftung und Farbe ändern.</li>
+          <li>Gerät verschieben: ziehen. Fläche verschieben: auf freier Fläche ziehen. Zoomen: Mausrad.</li>
+          <li><b>Doppelklick auf einen Server</b> öffnet die Serververwaltung mit Server-Manager, AD, GPO, DNS, DHCP, Datenträgern, Freigaben und Druckverwaltung.</li>
+        </ol>
+      </article>
+      <article class="card">
+        <h3>Pakete verfolgen</h3>
+        <ol class="steps">
+          <li>Wähle <b>Paket senden</b> (<kbd>P</kbd>), klicke den Absender und dann das Ziel an und wähle die Aktion.</li>
+          <li>Oder öffne rechts die <b>Konsole</b> eines Geräts und tippe Befehle wie <code>ping DC01</code>.</li>
+          <li>Unten erscheint jedes Paket in der Liste. Ein Klick zeigt Ethernet-, IP-, Transport- und Anwendungsdaten.</li>
+          <li>Mit <b>Pause</b> und <b>Schritt</b> gehst du in deinem Tempo durch.</li>
+        </ol>
+      </article>
+      <article class="card">
+        <h3>Befehle für PCs und Server</h3>
+        <table class="tbl mono">
+          <tr><td>ipconfig /all</td><td>Adresskonfiguration anzeigen</td></tr>
+          <tr><td>ipconfig /release · /renew</td><td>DHCP-Adresse abgeben bzw. neu holen</td></tr>
+          <tr><td>ping DC01</td><td>Erreichbarkeit prüfen</td></tr>
+          <tr><td>tracert 192.168.10.10</td><td>Weg über die Router anzeigen</td></tr>
+          <tr><td>nslookup intranet</td><td>Name per DNS auflösen</td></tr>
+          <tr><td>arp -a · arp -d</td><td>ARP-Cache anzeigen bzw. löschen</td></tr>
+          <tr><td>start http://intranet</td><td>Webseite aufrufen</td></tr>
+          <tr><td>login m.becker</td><td>An der Domäne anmelden</td></tr>
+          <tr><td>net use S: \\DC01\Abteilungen</td><td>Netzlaufwerk verbinden</td></tr>
+          <tr><td>print \\DC01\Stationsdrucker-1</td><td>Über den Druckserver drucken</td></tr>
+          <tr><td>gpupdate /force · gpresult /r</td><td>Gruppenrichtlinien holen bzw. anzeigen</td></tr>
+          <tr><td>whoami /groups</td><td>Eigene Gruppen anzeigen</td></tr>
+          <tr><td>dir S:\Stationen</td><td>Ordner lesen (prüft die Rechte)</td></tr>
+          <tr><td>echo x &gt; S:\IT\test.txt</td><td>Schreibrecht testen</td></tr>
+          <tr><td>Add-Computer -DomainName seepark.local -Credential SEEPARK\adm.l.schulz</td><td>Domäne beitreten</td></tr>
+          <tr><td>icacls · net share · dcdiag</td><td>Nur auf Servern: NTFS-Rechte, Freigaben, DC-Prüfung</td></tr>
+        </table>
+      </article>
+      <article class="card">
+        <h3>Router und Switches</h3>
+        <table class="tbl mono">
+          <tr><td>show ip route</td><td>Routingtabelle</td></tr>
+          <tr><td>show ip interface brief</td><td>Schnittstellen und IP-Adressen</td></tr>
+          <tr><td>show arp</td><td>ARP-Cache des Routers</td></tr>
+          <tr><td>show mac address-table</td><td>Gelernte MAC-Adressen des Switches</td></tr>
+        </table>
+        <h3>Felder mit mehreren Einträgen</h3>
+        <table class="tbl mono small">
+          <tr><td>Statische Route</td><td>10.0.0.0/8 via 192.168.10.254</td></tr>
+          <tr><td>DHCP-Bereich</td><td>Name; Start; Ende; 24; Gateway; DNS; Domäne</td></tr>
+          <tr><td>DNS-Eintrag</td><td>intranet 192.168.10.20</td></tr>
+          <tr><td>Freigabe / Drucker</td><td>Name = Pfad bzw. IP</td></tr>
+          <tr><td>Benutzer</td><td>login; Name; Gruppen</td></tr>
+          <tr><td>GPO</td><td>Name; OU; Wirkung</td></tr>
+        </table>
+      </article>
+      <article class="card wide">
+        <h3>Firewall (angelehnt an pfSense)</h3>
+        <ul class="steps">
+          <li>Vorlage <b>„Klinik mit Firewall und DMZ“</b> laden oder eine Firewall aus der Geräteleiste ziehen. Schnittstellen: <b>WAN</b> (Internet), <b>LAN</b>, <b>OPT1</b>, <b>OPT2</b> (umbenennbar, z. B. DMZ).</li>
+          <li>Weboberfläche: Doppelklick auf die Firewall, rechts „Firewall-Weboberfläche öffnen“ oder wie im echten Betrieb im Browser eines LAN-Clients <code>http://192.168.10.1</code>.</li>
+          <li><b>Regeln</b> gelten auf der Schnittstelle, an der ein Paket <i>hereinkommt</i>, und werden von oben nach unten geprüft – die erste passende entscheidet, sonst greift die Standard-Sperrregel. Antworten auf erlaubte Verbindungen kommen automatisch zurück (Zustandstabelle).</li>
+          <li>Änderungen an Regeln, NAT und Aliasen wirken erst nach <b>„Änderungen anwenden“</b>.</li>
+          <li><b>NAT:</b> Ausgehend übersetzt die Firewall interne Adressen in die WAN-Adresse. Eine <b>Port-Weiterleitung</b> macht einen internen Server (z. B. WEB01 in der DMZ) von außen erreichbar – zusätzlich braucht es eine Regel auf WAN.</li>
+          <li>Kontrolle: <b>Systemprotokoll</b> (gesperrte Pakete), <b>Zustände</b>, in der Konsole <code>pfctl -s rules</code>, <code>pfctl -s state</code>, <code>pfctl -s nat</code>. Zum Testen: <code>pfctl -d</code> schaltet den Filter aus, <code>pfctl -e</code> wieder ein.</li>
+        </ul>
+      </article>
+      <article class="card wide">
+        <h3>Farben der Pakete</h3>
+        <div class="legend big" id="legend-help"></div>
+        <p class="small muted">Das Labor speichert dein Netz automatisch in diesem Browser. Mit „Exportieren“ sicherst du es als Datei und kannst es weitergeben.</p>
+      </article>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="js/net.js"></script>
+<script src="js/app.js"></script>
+<script src="js/desktop.js"></script>
+</body>
+</html>

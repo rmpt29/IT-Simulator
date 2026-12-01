@@ -1,0 +1,108 @@
+# IT-Simulator · Klinik am Seepark
+
+Eine browserbasierte Lernumgebung für die IT-Systemadministration: ein **Netzwerk-Labor im Stil von Packet Tracer**, eine **simulierte Windows-Server-Verwaltung** und eine **Firewall angelehnt an pfSense** – eingebettet in das Intranet der fiktiven *Klinik am Seepark*.
+
+Alles läuft offline in einem normalen Browser. Es gibt keine Installation, keinen Server und keine externen Abhängigkeiten.
+
+> Die Klinik am Seepark und alle Personen sind frei erfunden. Das Projekt ist für den Unterricht gedacht und ersetzt keine echten Server oder virtuellen Maschinen.
+
+---
+
+## Schnellstart
+
+1. Repository herunterladen (`Code → Download ZIP`) oder klonen:
+   ```bash
+   git clone https://github.com/rmpt29/IT-Simulator.git
+   ```
+2. `index.html` im Browser öffnen (Firefox, Chrome, Edge …).
+
+Das Labor speichert den aktuellen Stand im Browser (`localStorage`). Netze lassen sich über **Exportieren / Importieren** als `.json` weitergeben.
+
+---
+
+## Was der Simulator kann
+
+### Netzwerk-Labor
+- Router, Switches, Server, PCs, Drucker und Firewalls per Drag & Drop platzieren und verkabeln
+- **Bereiche** (beschriftete Rahmen) für Abteilungen, Gebäude oder Netze
+- Konfiguration von IP-Adresse, Maske, Gateway, DNS, DHCP-Relay und statischen Routen
+- **Pakete sichtbar verfolgen**: Jedes Paket läuft als farbiger Punkt über die Kabel. Das aktive Kabel leuchtet auf, und am Ziel bleibt eine Markierung stehen
+- Ereignisliste mit Erklärung jedes Schritts und Paketinhalt nach Schichten (Ethernet, IPv4, TCP/UDP, Anwendung)
+- Abspielen, Pause, Einzelschritt, Tempo, Abbrechen
+- **Konsole** je Gerät, z. B. `ipconfig`, `ping`, `tracert`, `nslookup`, `arp`, `net use`, `gpupdate`, `gpresult`, `whoami /groups`, `dir`, `icacls`, `dcdiag`, `show ip route`, `show mac address-table`, `pfctl …`
+- **Browser** im Client: Webseiten werden über DNS, TCP und HTTP geladen, inklusive echter Fehlerseiten (DNS-Fehler, Verbindung abgelehnt, Zeitüberschreitung)
+- „Netzwerk prüfen“ findet typische Fehler (IP-Konflikte, falsches Gateway, fehlender DNS …)
+
+Simuliert werden ARP, Switching mit MAC-Tabellen, Routing mit TTL, DHCP (DORA, Relay, Autorisierung), DNS (Zonen, dynamische Einträge, SRV), TCP-Handshake, HTTP, SMB, Kerberos, LDAP und Drucken über RAW (Port 9100).
+
+### Windows-Server-Verwaltung
+Doppelklick auf einen Server öffnet eine Verwaltungsoberfläche:
+
+| Werkzeug | Funktionen |
+|---|---|
+| Server-Manager | Lokaler Server (Name, feste IP, Domäne), Assistent „Rollen und Features hinzufügen“, Heraufstufen zum Domänencontroller, DHCP-Konfiguration abschließen |
+| AD-Benutzer und -Computer | OUs, Benutzer, Gruppen, Mitgliedschaften, Computerkonten, Verschieben, Schutz vor versehentlichem Löschen |
+| Gruppenrichtlinienverwaltung | GPOs erstellen und verknüpfen, Vererbung, Sicherheitsfilterung, Modellierung, Editor (Laufwerke, Drucker, Bildschirmsperre, Kennwortrichtlinie, USB-Sperre …) |
+| DNS / DHCP | Zonen und Host-Einträge, Bereiche, Optionen, Leases, Autorisierung |
+| Datenträgerverwaltung | Festplatte hinzufügen, online schalten, initialisieren, Volume anlegen |
+| Explorer | Ordner, NTFS-Rechte mit Vererbung, Freigaben, zugriffsbasierte Aufzählung, effektiver Zugriff |
+| Druckverwaltung | Drucker per IP hinzufügen, freigeben, Berechtigungen |
+
+Clients treten der Domäne bei, melden sich mit Kerberos an, bekommen GPOs, verbinden Laufwerke und drucken. Rechte und Gruppenrichtlinien werden dabei tatsächlich berechnet.
+
+### Firewall (angelehnt an pfSense)
+- Schnittstellen WAN, LAN, OPT1 und OPT2 (umbenennbar, z. B. DMZ)
+- Regeln je Eingangsschnittstelle, von oben nach unten, sonst Standard-Sperrregel
+- Zustandstabelle (stateful), Aliase, Protokollierung
+- NAT: ausgehend (automatisch) und Port-Weiterleitung
+- „Änderungen anwenden“ wie im Original
+- Weboberfläche per Doppelklick oder über den Browser eines LAN-Clients (`http://192.168.10.1`)
+
+---
+
+## Seiten
+
+| Seite | Inhalt |
+|---|---|
+| **Start** | Intranet der Klinik mit Systemstatus aus dem Labor |
+| **Netzwerk-Labor** | Der Simulator |
+| **Lernpfade** | 23 geführte Lektionen, davon 10 zur Firewall, mit automatisch geprüften Übungen und Projekten |
+| **Fehlersuche** | 23 Störungstickets in fünf Schwierigkeitsstufen (15 Netzwerk/Server, 8 Firewall). Geprüft wird die Funktion, nicht ein bestimmter Lösungsweg |
+| **Wochenaufgabe** | Einen frisch installierten Windows Server Tag für Tag einrichten. 34 Erfolgskontrollen werden automatisch abgehakt |
+| **Server & Dienste** | Server und IP-Adressplan aus dem Labor sowie die Soll-Konfiguration des Szenarios |
+| **Hilfe** | Bedienung, Befehle, Farben der Pakete |
+
+### Vorlagen
+- **Klinik gesamt**: Haus A und Haus B mit Router, DC01, Intranet-Server, Clients und Druckern
+- **Klinik mit Firewall und DMZ**: wie oben, mit Firewall, DMZ-Webserver und „Internet“
+- **Testumgebung**: das Szenario der Woche, fertig eingerichtet
+- **Wochenaufgabe**: frisch installierter Server und Client
+- **Leeres Netz**
+
+---
+
+## Aufbau
+
+```
+index.html        Seiten und Grundgerüst
+css/style.css     Gestaltung (hell und dunkel)
+js/net.js         Engine: Geräte, Routing, Protokolle, Active Directory, Rechte, GPOs, Firewall, Vorlagen
+js/app.js         Oberfläche: Labor, Simulation, Konsole, Browser, Lernpfade, Tickets, Wochenaufgabe
+js/desktop.js     Server-Verwaltung und Firewall-Weboberfläche
+```
+
+Reines HTML, CSS und JavaScript ohne Frameworks und ohne Build-Schritt. Die Engine (`js/net.js`) hängt nicht vom Browser ab und lässt sich auch mit einer JavaScript-Laufzeit wie `gjs` oder Node testen.
+
+---
+
+## Szenario
+
+Die Klinik am Seepark führt eine Windows-Domäne ein (`seepark.local`, DC01 mit `192.168.10.10`). In vier Tagen werden der Server bereitgestellt, die Domäne mit Benutzern und Gruppen aufgebaut, Abteilungsordner mit NTFS-Rechten freigegeben sowie Druckserver und Gruppenrichtlinien eingerichtet. Die Werte im Simulator passen zu diesem Szenario.
+
+---
+
+## Hinweise
+
+- Kennwörter werden in der Simulation nur gegen Richtlinien geprüft und nie gespeichert.
+- Vereinfachungen: kein IPv6, keine VLANs, nur ein Domänencontroller, Kerberos und LDAP verkürzt dargestellt.
+- Windows Server, Active Directory und pfSense sind Marken ihrer jeweiligen Inhaber. Dieses Projekt steht in keiner Verbindung zu ihnen und bildet nur die Abläufe zu Lernzwecken nach.
