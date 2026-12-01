@@ -52,6 +52,7 @@ Clients treten der Domäne bei, melden sich mit Kerberos an, bekommen GPOs, verb
 
 ### Hardware-Werkstatt
 - Isometrische **Explosionszeichnung** von PC, Server, Switch, Router und Firewall, animiert auseinander- und zusammenbaubar, mit Beschriftung
+- **Mainboard-Plan**: maßstabsgetreue Draufsicht nach echten Layouts (ATX, Micro-ATX, Dual-Sockel-Server) mit allen Steckplätzen und den eingebauten Teilen; Bauteile stecken auch in der Explosionszeichnung in ihren echten Plätzen (RAM in A2/B2, GPU im ersten x16-Slot, NVMe im M.2-Slot, RAID-Karte im Riser)
 - **Bauteile tauschen** (CPU, Mainboard, RAM, GPU, Netzteil, Kühler, Speicher, Gehäuse) mit Kompatibilitätsprüfung: Sockel, DDR4/DDR5, ECC-RDIMM, integrierte Grafik, Netzteilleistung, Formfaktor, Kühlleistung; Startfehler mit Kontroll-LEDs (CPU/DRAM/VGA/BOOT)
 - **Intel und AMD im Vergleich**: Sockel (LGA/PGA), Kernarten, Grafik, RAM, Server-CPUs (Xeon/EPYC)
 - **Strom und LEDs**: Netzkabel an der Steckdosenleiste ein- und ausstecken, Einschalter, Power-, Festplatten-, Link- und Aktivitäts-LEDs, redundante Server-Netzteile

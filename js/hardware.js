@@ -186,49 +186,173 @@ const fanTop = (g, b, cx, cy, r, col = '#0f172a') => { const t = top(g, b); sv('
 const txt = (g, x, y, s, size = 7, col = '#e2e8f0', anchor = 'middle') => { const t = sv('text', { x, y, 'font-size': size, fill: col, 'text-anchor': anchor, 'font-family': 'system-ui, sans-serif', 'font-weight': 600 }, g); t.textContent = s; return t; };
 const ex = (b, t, dx = 0, dy = 0, dz = 0) => ({ ...b, x: b.x + dx * t, y: b.y + dy * t, z: b.z + dz * t });
 
+/* ======================= Mainboard-Layouts (nach ATX, Micro-ATX und Server-Boards) ======================= */
+/* PC: Maße in mm wie auf dem echten Board (hochkant: X = von der I/O-Kante nach rechts, Y = von oben nach unten), Maßstab 0,6.
+   In der Zeichnung liegt das Board flach: Y läuft entlang der x-Achse, X entlang der y-Achse. */
+function boardLayout(board, cpu, bx, by, cpus = 1) {
+  if (board.ff !== 'Server') {
+    const s = 0.6, m = board.ff === 'mATX', H_ = m ? 244 : 305;
+    const R = (X1, X2, Y1, Y2) => ({ x: bx + Y1 * s, y: by + X1 * s, w: (Y2 - Y1) * s, d: (X2 - X1) * s });
+    const sock = board.socket.startsWith('LGA') ? R(86, 124, 52, 98) : R(85, 125, 55, 95);
+    const dimmX = board.slots === 4 ? [165, 173.5, 182, 190.5] : [170, 180];
+    const dimmNames = board.slots === 4 ? ['A1', 'A2', 'B1', 'B2'] : ['A1', 'B1'];
+    return {
+      kind: 'pc', w: H_ * s, d: 244 * s, s,
+      sockets: [sock],
+      dimms: dimmX.map((c, i) => ({ ...R(c - 3, c + 3, 25, 158), name: dimmNames[i] })),
+      fill: board.slots === 4 ? [1, 3, 0, 2] : [0, 1],
+      pcie: m ? [{ ...R(40, 129, 158, 164), x16: true, name: 'PCIEX16_1' }, { ...R(40, 65, 200, 205), name: 'PCIEX1_1' }]
+              : [{ ...R(40, 65, 180, 185), name: 'PCIEX1_1' }, { ...R(40, 129, 158, 164), x16: true, name: 'PCIEX16_1' }, { ...R(40, 129, 240, 246), x16: true, x4: true, name: 'PCIEX16_2 (x4)' }, { ...R(40, 65, 270, 275), name: 'PCIEX1_2' }],
+      m2: [{ ...R(60, 140, 128, 150), name: 'M.2_1' }, ...(m ? [] : [{ ...R(60, 140, 210, 232), name: 'M.2_2' }])],
+      atx24: R(232, 244, 80, 130), eps: R(20, 40, 3, 13),
+      vrm: [R(40, 150, 15, 35), R(20, 45, 35, 120)], io: R(0, 20, 10, 170),
+      chipset: m ? R(170, 215, 180, 220) : R(170, 220, 200, 250),
+      sata: [0, 1, 2, 3].map(i => R(230, 244, (m ? 176 : 210) + i * 13, (m ? 186 : 220) + i * 13)),
+      battery: { x: bx + (m ? 225 : 225) * s, y: by + 150 * s, r: 6 },
+      qled: { x: bx + 140 * s, y: by + 224 * s },
+      front: R(200, 230, H_ - 13, H_ - 5), usb: R(120, 160, H_ - 13, H_ - 5), audio: R(15, 35, H_ - 45, H_ - 25),
+      fanHdr: R(150, 160, 18, 23),
+    };
+  }
+  /* Server-Board (Rückseite bei y = by, Vorderseite mit Lüftern und Laufwerken bei y = by + 200) */
+  const R = (u1, u2, v1, v2) => ({ x: bx + u1, y: by + v1, w: u2 - u1, d: v2 - v1 });
+  const amd = board.socket === 'SP5', dual = (board.sockets || 1) === 2;
+  const centers = dual ? [85, 215] : [150];
+  const sw_ = amd ? 50 : 44, sd_ = amd ? 54 : 58;
+  const per = board.slots / centers.length, side = per / 2;
+  const dimms = [];
+  centers.forEach((c, ci) => {
+    for (let i = 0; i < side; i++) dimms.push({ ...R(c - sw_ / 2 - 8 - (side - i) * 5, c - sw_ / 2 - 8 - (side - i) * 5 + 3.4, 54, 147), cpu: ci, name: `CPU${ci + 1}_${String.fromCharCode(65 + i)}1` });
+    for (let i = 0; i < side; i++) dimms.push({ ...R(c + sw_ / 2 + 8 + i * 5, c + sw_ / 2 + 8 + i * 5 + 3.4, 54, 147), cpu: ci, name: `CPU${ci + 1}_${String.fromCharCode(65 + side + i)}1` });
+  });
+  return {
+    kind: 'server', w: 310, d: 200,
+    sockets: centers.map(c => R(c - sw_ / 2, c + sw_ / 2, 100 - sd_ / 2, 100 + sd_ / 2)),
+    dimms, risers: [R(20, 80, 4, 13), R(120, 180, 4, 13), R(225, 285, 4, 13)], ocp: R(289, 307, 0, 22),
+    bmc: R(146, 160, 26, 40), pch: R(138, 172, 158, 182), m2: [R(285, 292, 118, 176), R(296, 303, 118, 176)],
+    slimsas: [0, 1, 2, 3].map(i => R(40 + i * 24, 58 + i * 24, 188, 196)), pwr: [R(296, 308, 40, 64), R(296, 308, 70, 94)],
+    fanHdr: [0, 1, 2, 3, 4].map(i => R(48 + i * 58, 56 + i * 58, 196, 199)),
+  };
+}
+/* Reihenfolge, in der RAM-Module bestückt werden (Dual Channel bzw. ein Modul je Kanal) */
+function ramSlots(lay, n, cpus) {
+  if (lay.kind === 'pc') return lay.fill.slice(0, Math.min(n, lay.dimms.length)).sort((a, b) => a - b).map(i => lay.dimms[i]);
+  const out = [], per = Math.ceil(n / cpus);
+  for (let c = 0; c < cpus; c++) {
+    const mine = lay.dimms.filter(dm => dm.cpu === c), half = mine.length / 2, order = [];
+    for (let i = 0; i < half; i++) { order.push(mine[half - 1 - i]); order.push(mine[half + i]); }
+    order.slice(0, per).forEach(x => { if (out.length < n) out.push(x); });
+  }
+  return out;
+}
+function drawBoard(g, b, board, cpu, qst, lay, used) {
+  box(g, b, board.color);
+  const tp = top(g, b);
+  for (let i = 1; i < 14; i++) sv('line', { x1: 4, y1: i * b.d / 14, x2: b.w - 4, y2: i * b.d / 14 + (i % 3) * 2, stroke: 'rgba(148,163,184,.08)', 'stroke-width': .6 }, tp);
+  [[4, 4], [b.w - 6, 4], [4, b.d - 6], [b.w - 6, b.d - 6], [b.w / 2, 4], [b.w / 2, b.d - 6]].forEach(([x, y]) => sv('circle', { cx: x + 1, cy: y + 1, r: 1.8, fill: '#cbd5e1', stroke: '#64748b', 'stroke-width': .4 }, tp));
+  const z = b.z + b.h, items = [];
+  const it = (bb, h, col, deco, tag) => items.push({ b: { ...bb, z, h }, col, deco, tag });
+  const lbl = (bb, s, size = 3.2, dy = 0) => items.push({ label: true, b: bb, s, size, dy });
+  const used_ = new Set(used || []);
+  // CPU-Sockel
+  lay.sockets.forEach(sk => it(sk, 1.6, '#94a3b8', (gg, bb) => {
+    const t2 = top(gg, bb), lga = board.socket !== 'AM4';
+    sv('rect', { x: 1.5, y: 1.5, width: bb.w - 3, height: bb.d - 3, fill: lga ? '#b45309' : '#f1f5f9', stroke: '#64748b', 'stroke-width': .4 }, t2);
+    const nx = Math.round(bb.w / 2.2), ny = Math.round(bb.d / 2.2);
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if ((i + j) % 2 === 0) sv('rect', { x: 2.5 + i * (bb.w - 5) / nx, y: 2.5 + j * (bb.d - 5) / ny, width: .7, height: .7, fill: lga ? '#fde68a' : '#475569' }, t2);
+    if (board.ff !== 'Server') { sv('line', { x1: bb.w + 1.5, y1: 0, x2: bb.w + 1.5, y2: bb.d, stroke: '#cbd5e1', 'stroke-width': 1.2 }, t2); sv('line', { x1: bb.w + 1.5, y1: 0, x2: bb.w + 5, y2: -2, stroke: '#cbd5e1', 'stroke-width': 1.2 }, t2); }
+    else { sv('rect', { x: -2, y: -2, width: bb.w + 4, height: bb.d + 4, fill: 'none', stroke: '#cbd5e1', 'stroke-width': 1.4 }, t2); }
+  }, 'socket'));
+  lay.sockets.forEach(sk => lbl(sk, `${board.socket} – ${board.socket === 'AM4' ? 'Löcher, Pins an der CPU (PGA)' : 'Kontakte im Sockel (LGA)'}`, 3, sk.d / 2 + 6));
+  if (lay.kind === 'pc') {
+    it(lay.io, 14, '#64748b', (gg, bb) => { const fr = side(gg, bb); for (let i = 0; i < 5; i++) sv('rect', { x: 2 + i * (bb.d - 4) / 5, y: 3, width: (bb.d - 4) / 5 - 1.5, height: 4, fill: '#0f172a' }, fr); }, 'io');
+    lay.vrm.forEach(v => it(v, 7, '#334155', (gg, bb) => { const t2 = top(gg, bb); const along = bb.w > bb.d; for (let i = 2; i < (along ? bb.w : bb.d) - 1; i += 2.2) sv('line', along ? { x1: i, y1: .8, x2: i, y2: bb.d - .8, stroke: 'rgba(148,163,184,.35)', 'stroke-width': .5 } : { x1: .8, y1: i, x2: bb.w - .8, y2: i, stroke: 'rgba(148,163,184,.35)', 'stroke-width': .5 }, t2); }, 'vrm'));
+    lay.dimms.forEach(dm => it(dm, 3, used_.has(dm) ? '#111827' : '#1f2937', (gg, bb) => { const t2 = top(gg, bb); sv('rect', { x: 0, y: 0, width: 3, height: bb.d, fill: '#e5e7eb' }, t2); sv('rect', { x: bb.w - 3, y: 0, width: 3, height: bb.d, fill: '#e5e7eb' }, t2); sv('line', { x1: 3, y1: bb.d / 2, x2: bb.w - 3, y2: bb.d / 2, stroke: '#6b7280', 'stroke-width': .5 }, t2); }, 'dimm'));
+    lay.dimms.forEach(dm => lbl({ ...dm, x: dm.x + dm.w + 4 }, dm.name, 3.4));
+    lay.pcie.forEach(pc => it(pc, 3.2, pc.x16 && !pc.x4 ? '#cbd5e1' : '#111827', (gg, bb) => { const t2 = top(gg, bb); sv('line', { x1: bb.w / 2, y1: 1, x2: bb.w / 2, y2: bb.d - 1, stroke: '#475569', 'stroke-width': .5 }, t2); sv('rect', { x: .5, y: bb.d * (pc.x16 ? 0.13 : 0.4), width: bb.w - 1, height: .8, fill: '#0b1220' }, t2); }, 'pcie'));
+    lay.pcie.forEach(pc => lbl({ ...pc, y: pc.y + pc.d + 2 }, pc.name, 3));
+    lay.m2.forEach(m => { it({ x: m.x, y: m.y, w: m.w, d: 3 }, 2, '#111827', null, 'm2'); it({ x: m.x + m.w / 2 - 1, y: m.y + m.d - 2, w: 2, d: 2 }, 2.5, '#d4d4d8', null, 'm2'); lbl({ ...m, y: m.y + m.d / 2 }, m.name, 3); });
+    it(lay.atx24, 5, '#111827', (gg, bb) => { const t2 = top(gg, bb); for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) sv('rect', { x: 1 + i * (bb.w - 2) / 12, y: 1 + j * (bb.d - 2) / 2, width: (bb.w - 2) / 12 - .6, height: (bb.d - 2) / 2 - .6, fill: '#334155' }, t2); }, 'atx');
+    lbl({ ...lay.atx24, x: lay.atx24.x - 4 }, 'ATX 24-Pin', 3.2, -4);
+    it(lay.eps, 5, '#111827', (gg, bb) => { const t2 = top(gg, bb); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) sv('rect', { x: .8 + i * (bb.w - 1.6) / 4, y: .8 + j * (bb.d - 1.6) / 2, width: (bb.w - 1.6) / 4 - .5, height: (bb.d - 1.6) / 2 - .5, fill: '#334155' }, t2); }, 'eps');
+    lbl(lay.eps, 'CPU 8-Pin', 3, -4);
+    it(lay.chipset, 5, '#475569', (gg, bb) => { const t2 = top(gg, bb); txt(t2, bb.w / 2, bb.d / 2 + 2, board.id.split('-')[0].toUpperCase(), 5, '#e2e8f0'); }, 'chip');
+    lbl({ ...lay.chipset, y: lay.chipset.y + lay.chipset.d + 4 }, 'Chipsatz', 3.2);
+    lay.sata.forEach(st => it(st, 4, '#1d4ed8', null, 'sata'));
+    lbl({ ...lay.sata[0], x: lay.sata[0].x, y: lay.sata[0].y - 3 }, 'SATA', 3.2);
+    it({ x: lay.front.x, y: lay.front.y, w: lay.front.w, d: lay.front.d }, 2.5, '#111827', null, 'hdr');
+    it({ x: lay.usb.x, y: lay.usb.y, w: lay.usb.w, d: lay.usb.d }, 2.5, '#111827', null, 'hdr');
+    it(lay.audio, 1, '#0f172a', (gg, bb) => { const t2 = top(gg, bb); for (let i = 0; i < 3; i++) sv('circle', { cx: 2 + i * 3.5, cy: bb.d + 3, r: 1.3, fill: '#ca8a04' }, t2); }, 'audio');
+    it({ x: lay.fanHdr.x, y: lay.fanHdr.y, w: lay.fanHdr.w, d: lay.fanHdr.d }, 2.5, '#f8fafc', null, 'hdr');
+    items.push({ deco2: true, f: (gg) => { const t2 = top(gg, b); const ox = lay.battery.x - b.x, oy = lay.battery.y - b.y; sv('circle', { cx: ox, cy: oy, r: lay.battery.r, fill: '#e5e7eb', stroke: '#9ca3af', 'stroke-width': .6 }, t2); txt(t2, ox, oy + 1.2, 'CR2032', 2.2, '#475569');
+      const qx = lay.qled.x - b.x, qy = lay.qled.y - b.y; ['CPU', 'DRAM', 'VGA', 'BOOT'].forEach((s_, i) => { const lit = qst === s_ || (qst === 'PWR' && i === 0); sv('circle', { cx: qx + i * 6, cy: qy, r: 1.6, class: 'led ' + (lit ? 'r blink' : '') }, t2); txt(t2, qx + i * 6, qy + 4.2, s_, 2.1, '#cbd5e1'); }); } });
+  } else {
+    lay.dimms.forEach((dm, i) => it(dm, 3, (Math.floor(i / 2) % 2) ? '#1e3a8a' : '#111827', (gg, bb) => { const t2 = top(gg, bb); sv('rect', { x: 0, y: 0, width: bb.w, height: 3, fill: '#e5e7eb' }, t2); sv('rect', { x: 0, y: bb.d - 3, width: bb.w, height: 3, fill: '#e5e7eb' }, t2); }, 'dimm'));
+    lay.risers.forEach((r, i) => { it(r, 4, '#111827', null, 'riser'); lbl({ ...r, y: r.y + r.d + 3 }, `Riser ${i + 1} (PCIe)`, 3.4); });
+    it(lay.ocp, 6, '#64748b', null, 'ocp'); lbl({ ...lay.ocp, y: lay.ocp.y + lay.ocp.d + 3 }, 'OCP-NIC', 3.4);
+    it(lay.bmc, 2, '#111827', (gg, bb) => { const t2 = top(gg, bb); txt(t2, bb.w / 2, bb.d / 2 + 1.5, 'BMC', 4, '#e2e8f0'); }, 'bmc');
+    lbl({ ...lay.bmc, x: lay.bmc.x + lay.bmc.w + 4 }, 'BMC (Fernwartung, Grafik)', 3.4);
+    it(lay.pch, 6, '#475569', (gg, bb) => { const t2 = top(gg, bb); txt(t2, bb.w / 2, bb.d / 2 + 2, board.socket === 'SP5' ? '' : 'C741', 5, '#e2e8f0'); }, 'pch');
+    lay.m2.forEach(m => it(m, 1.6, '#0f3d2e', null, 'm2')); lbl({ ...lay.m2[0], y: lay.m2[0].y - 4 }, 'M.2 (Boot)', 3.4);
+    lay.slimsas.forEach(s_ => it(s_, 4, '#111827', null, 'sas')); lbl({ ...lay.slimsas[0], y: lay.slimsas[0].y - 4 }, 'SlimSAS → Laufwerks-Backplane', 3.4);
+    lay.pwr.forEach(p_ => it(p_, 6, '#111827', null, 'pwr')); lbl({ ...lay.pwr[0], x: lay.pwr[0].x - 30 }, 'Strom vom Netzteil', 3.4);
+    lay.fanHdr.forEach(f => it(f, 2.5, '#f8fafc', null, 'hdr'));
+  }
+  items.filter(x => !x.label && !x.deco2).sort((p, q) => (p.b.x + p.b.w / 2 + p.b.y + p.b.d / 2) - (q.b.x + q.b.w / 2 + q.b.y + q.b.d / 2)).forEach(x => { const gg = box(g, x.b, x.col); if (x.deco) x.deco(g, x.b); });
+  items.filter(x => x.deco2).forEach(x => x.f(g));
+  const t3 = top(g, b);
+  items.filter(x => x.label).forEach(x => txt(t3, x.b.x - b.x + x.b.w / 2, x.b.y - b.y + x.b.d / 2 + x.dy, x.s, x.size, '#cbd5e1'));
+}
+
 /* Teile eines Geräts mit Position (zusammengebaut) und Explosionsrichtung */
 function partsFor(d, e, t) {
   const hw = d.hw, k = hw.kind, L = [];
   const add = (key, b, dir, draw, label) => L.push({ key, b: ex(b, t, ...dir), draw, label });
   const q = qstage(d, e);
   if (k === 'pc') {
-    const { cpu, board, ram, gpu, psu, sto, cool } = e, mATX = board.ff === 'mATX';
-    const BW = mATX ? 140 : 170, BD = mATX ? 130 : 150;
+    const { cpu, board, ram, gpu, psu, sto, cool } = e;
+    const BX = 20, BY = 25, lay = boardLayout(board, cpu, BX, BY);
+    const slots = ramSlots(lay, ram.sticks, 1);
+    const sk = lay.sockets[0], scx = sk.x + sk.w / 2, scy = sk.y + sk.d / 2, BZ = 10;
     add('tray', { x: 0, y: 0, z: 0, w: 300, d: 220, h: 6 }, [0, 0, 0], (g, b) => box(g, b, '#334155'));
-    add('board', { x: 30, y: 20, z: 6, w: BW, d: BD, h: 4 }, [0, 0, 8], (g, b) => drawBoard(g, b, board, cpu, q), `Mainboard · ${board.name.replace('Mainboard ', '')}`);
-    if (sto.kind === 'nvme') add('nvme', { x: 50, y: 98, z: 10, w: 44, d: 10, h: 2 }, [0, 40, 40], (g, b) => { box(g, b, '#0f3d2e'); const tp = top(g, b); for (let i = 0; i < 3; i++) sv('rect', { x: 6 + i * 12, y: 2, width: 9, height: 6, fill: '#111827' }, tp); }, `SSD · ${sto.name}`);
-    add('cpu', { x: 88, y: 48, z: 10, w: 26, d: 26, h: 4 }, [0, 0, 80], (g, b) => drawCPU(g, b, cpu), `CPU · ${cpu.name} (${cpu.socket})`);
-    const ramX = mATX ? 128 : 150;
-    for (let i = 0; i < Math.min(ram.sticks, board.slots, 4); i++) add('ram' + i, { x: ramX + i * 8, y: 30, z: 10, w: 4, d: 84, h: 26 }, [30, 0, 110], (g, b) => drawRAM(g, b, ram), i === 0 ? `RAM · ${ram.name}` : null);
+    add('board', { x: BX, y: BY, z: 6, w: lay.w, d: lay.d, h: 4 }, [0, 0, 8], (g, b) => { const lay2 = boardLayout(board, cpu, b.x, b.y); drawBoard(g, b, board, cpu, q, lay2, ramSlots(lay2, ram.sticks, 1)); }, `Mainboard · ${board.name.replace('Mainboard ', '')}`);
+    if (sto.kind === 'nvme') { const m = lay.m2[0]; add('nvme', { x: m.x + 1, y: m.y + 2, z: BZ + 2, w: m.w - 2, d: m.d - 3, h: 1.5 }, [0, 0, 55], (g, b) => { box(g, b, '#0f3d2e'); const tp = top(g, b); for (let i = 0; i < 3; i++) sv('rect', { x: 1.5, y: 4 + i * (b.d - 8) / 3, width: b.w - 3, height: (b.d - 8) / 3 - 2, fill: '#111827' }, tp); sv('rect', { x: 0, y: 0, width: b.w, height: 2, fill: '#ca8a04' }, tp); }, `SSD · ${sto.name} im Steckplatz ${m.name}`); }
+    add('cpu', { x: scx - 12, y: scy - 12, z: BZ + 1.6, w: 24, d: 24, h: 3.4 }, [0, 0, 80], (g, b) => drawCPU(g, b, cpu), `CPU · ${cpu.name} (${cpu.socket})`);
+    slots.forEach((sl, i) => add('ram' + i, { x: sl.x + 3, y: sl.y + 1.2, z: BZ + 3, w: sl.w - 6, d: 3.4, h: 20 }, [0, 0, 110], (g, b) => drawRAM(g, b, ram), i === 0 ? `RAM · ${ram.name} in ${slots.map(x => x.name).join(' + ')}${slots.length === 2 && lay.dimms.length === 4 ? ' (Dual Channel)' : ''}` : null));
     if (cool.kind === 'aio') {
-      add('pump', { x: 86, y: 46, z: 14, w: 30, d: 30, h: 12 }, [0, 0, 150], (g, b) => { box(g, b, '#1f2937'); const tp = top(g, b); sv('circle', { cx: 15, cy: 15, r: 10, fill: '#0ea5e9', opacity: .7 }, tp); }, `Kühler · ${cool.name}`);
-      add('rad', { x: 30, y: 4, z: 150, w: 170, d: 34, h: 14 }, [0, 0, 70], (g, b) => { box(g, b, '#111827'); [28, 85, 142].forEach(cx => fanTop(g, b, cx, 17, 14)); }, null);
+      add('pump', { x: scx - 16, y: scy - 16, z: BZ + 5, w: 32, d: 32, h: 12 }, [0, 0, 150], (g, b) => { box(g, b, '#1f2937'); const tp = top(g, b); sv('circle', { cx: 16, cy: 16, r: 11, fill: '#0ea5e9', opacity: .7 }, tp); }, `Kühler · ${cool.name}`);
+      add('rad', { x: 30, y: 4, z: 160, w: 170, d: 34, h: 14 }, [0, 0, 70], (g, b) => { box(g, b, '#111827'); [28, 85, 142].forEach(cx => fanTop(g, b, cx, 17, 14)); }, null);
     } else {
-      const h = cool.kind === 'tower' ? 70 : 22, w = cool.kind === 'tower' ? 50 : 44;
-      add('cooler', { x: 101 - w / 2, y: 61 - w / 2, z: 14, w, d: w, h }, [0, 0, 160], (g, b) => { box(g, b, cool.kind === 'tower' ? '#94a3b8' : '#475569'); const fr = front(g, b); for (let i = 4; i < b.h - 2; i += 4) sv('line', { x1: 2, y1: i, x2: b.w - 2, y2: i, stroke: 'rgba(15,23,42,.25)' }, fr); fanTop(g, b, b.w / 2, b.d / 2, b.w * 0.42); }, `Kühler · ${cool.name}`);
+      const h = cool.kind === 'tower' ? 72 : 22, w = cool.kind === 'tower' ? 46 : 40;
+      add('cooler', { x: scx - w / 2, y: scy - w / 2, z: BZ + 5, w, d: w, h }, [0, 0, 160], (g, b) => { box(g, b, cool.kind === 'tower' ? '#94a3b8' : '#475569'); const fr = front(g, b); for (let i = 4; i < b.h - 2; i += 3.5) sv('line', { x1: 2, y1: i, x2: b.w - 2, y2: i, stroke: 'rgba(15,23,42,.25)' }, fr); fanTop(g, b, b.w / 2, b.d / 2, b.w * 0.42); }, `Kühler · ${cool.name}`);
     }
-    if (gpu.id !== 'none') add('gpu', { x: 30, y: 125, z: 18, w: Math.min(190, 110 + gpu.w / 4), d: 34, h: 16 }, [0, 130, 40], (g, b) => { box(g, b, gpu.color || '#1f2937'); const n = gpu.fans || 2; for (let i = 0; i < n; i++) fanTop(g, b, b.w / (n * 2) * (2 * i + 1), b.d / 2, 13); const fr = front(g, b); txt(fr, b.w / 2, 11, gpu.name.replace('NVIDIA GeForce ', '').replace('AMD Radeon ', ''), 6, '#cbd5e1'); }, `GPU · ${gpu.name} (${gpu.w} W)`);
+    if (gpu.id !== 'none') {
+      const sl = lay.pcie.find(x => x.x16 && !x.x4), len = Math.round((gpu.w > 250 ? 300 : gpu.w > 150 ? 267 : 240) * lay.s), thick = (gpu.fans || 2) >= 3 ? 32 : 26;
+      add('gpu', { x: sl.x - 1, y: BY - 2, z: BZ + 3, w: thick, d: len, h: 66 }, [0, 0, 120], (g, b) => { box(g, b, gpu.color || '#1f2937'); const sd = side(g, b), n = gpu.fans || 2; for (let i = 0; i < n; i++) { const cx = b.d / (n * 2) * (2 * i + 1); sv('circle', { cx, cy: b.h / 2, r: Math.min(b.d / (n * 2), b.h / 2) - 3, fill: '#0f172a', stroke: '#475569' }, sd); sv('circle', { cx, cy: b.h / 2, r: 5, fill: '#334155' }, sd); } const tp = top(g, b); txt(tp, b.w / 2, b.d / 2, gpu.name.replace('NVIDIA GeForce ', '').replace('AMD Radeon ', ''), 6, '#cbd5e1'); sv('rect', { x: 0, y: -3, width: b.w, height: 3, fill: '#94a3b8' }, tp); }, `GPU · ${gpu.name} im Steckplatz ${sl.name} (${gpu.w} W)`);
+    }
     add('psu', { x: 210, y: 140, z: 6, w: 80, d: 70, h: 52 }, [120, 0, 0], (g, b) => { box(g, b, '#1f2937'); fanTop(g, b, 40, 35, 26); const fr = front(g, b); txt(fr, b.w / 2, 30, `${psu.w} W`, 10); }, `Netzteil · ${psu.name}`);
-    if (sto.kind === 'ssd' || sto.kind === 'hdd') add('drive', { x: 215, y: 20, z: 6, w: 64, d: 46, h: sto.kind === 'hdd' ? 18 : 8 }, [110, -50, 0], (g, b) => { box(g, b, sto.kind === 'hdd' ? '#9ca3af' : '#1e293b'); const tp = top(g, b); if (sto.kind === 'hdd') sv('circle', { cx: 32, cy: 23, r: 16, fill: '#cbd5e1', stroke: '#64748b' }, tp); else txt(tp, 32, 26, 'SSD', 9); }, `Laufwerk · ${sto.name}`);
+    if (sto.kind === 'ssd' || sto.kind === 'hdd') add('drive', { x: 215, y: 20, z: 6, w: 64, d: 46, h: sto.kind === 'hdd' ? 18 : 8 }, [110, -50, 0], (g, b) => { box(g, b, sto.kind === 'hdd' ? '#9ca3af' : '#1e293b'); const tp = top(g, b); if (sto.kind === 'hdd') sv('circle', { cx: 32, cy: 23, r: 16, fill: '#cbd5e1', stroke: '#64748b' }, tp); else txt(tp, 32, 26, 'SSD', 9); }, `Laufwerk · ${sto.name} (am SATA-Port)`);
     add('fan', { x: 225, y: 100, z: 70, w: 60, d: 12, h: 60 }, [70, 0, 50], (g, b) => { box(g, b, '#0f172a'); const fr = front(g, b); sv('circle', { cx: 30, cy: 30, r: 25, fill: '#1e293b', stroke: '#475569' }, fr); sv('circle', { cx: 30, cy: 30, r: 7, fill: '#334155' }, fr); }, 'Gehäuselüfter');
     add('cover', { x: 0, y: 0, z: 0, w: 300, d: 220, h: 180 }, [0, 0, 0], (g, b) => wire(g, b, { op: 1 - t * 0.85 }), null);
   }
   if (k === 'server') {
     const { cpu, board, ram, psu, sto, cpus } = e;
+    const BX = 20, BY = 30, lay = boardLayout(board, cpu, BX, BY, cpus), BZ = 10;
+    const slots = ramSlots(lay, Math.min(ram.sticks, board.slots), cpus);
     add('tray', { x: 0, y: 0, z: 0, w: 460, d: 330, h: 6 }, [0, 0, 0], (g, b) => box(g, b, '#334155'));
-    add('board', { x: 20, y: 30, z: 6, w: 310, d: 220, h: 4 }, [0, 0, 8], (g, b) => drawBoard(g, b, board, cpu, q, cpus), `Server-Mainboard · ${board.name.replace('Server-Mainboard ', '')}`);
-    const sx = cpus === 2 ? [80, 210] : [140];
-    sx.forEach((x, i) => {
-      add('cpu' + i, { x: x - 22, y: 90, z: 10, w: 44, d: 44, h: 5 }, [0, 0, 90], (g, b) => drawCPU(g, b, cpu), i === 0 ? `CPU · ${cpus} × ${cpu.name} (${cpu.socket})` : null);
-      add('hs' + i, { x: x - 30, y: 82, z: 15, w: 60, d: 60, h: 28 }, [0, 0, 160], (g, b) => { box(g, b, '#cbd5e1'); const tp = top(g, b); for (let j = 3; j < 60; j += 5) sv('line', { x1: j, y1: 2, x2: j, y2: 58, stroke: 'rgba(15,23,42,.25)' }, tp); }, i === 0 ? `Kühlkörper (passiv)` : null);
+    add('board', { x: BX, y: BY, z: 6, w: lay.w, d: lay.d, h: 4 }, [0, 0, 8], (g, b) => { const lay2 = boardLayout(board, cpu, b.x, b.y, cpus); drawBoard(g, b, board, cpu, q, lay2, ramSlots(lay2, Math.min(ram.sticks, board.slots), cpus)); }, `Server-Mainboard · ${board.name.replace('Server-Mainboard ', '')}`);
+    lay.sockets.forEach((sk, i) => {
+      if (i >= cpus) return;
+      add('cpu' + i, { x: sk.x + 3, y: sk.y + 3, z: BZ + 1.6, w: sk.w - 6, d: sk.d - 6, h: 4 }, [0, 0, 90], (g, b) => drawCPU(g, b, cpu), i === 0 ? `CPU · ${cpus} × ${cpu.name} (${cpu.socket})` : null);
+      add('hs' + i, { x: sk.x - 6, y: sk.y - 6, z: BZ + 5.6, w: sk.w + 12, d: sk.d + 12, h: 26 }, [0, 0, 160], (g, b) => { box(g, b, '#cbd5e1'); const tp = top(g, b); for (let j = 3; j < b.w; j += 4) sv('line', { x1: j, y1: 2, x2: j, y2: b.d - 2, stroke: 'rgba(15,23,42,.25)' }, tp); }, i === 0 ? 'Kühlkörper (passiv – die Gehäuselüfter blasen durch)' : null);
     });
-    const per = Math.ceil(Math.min(ram.sticks, board.slots) / sx.length);
-    let n = 0;
-    sx.forEach((x, ci) => { for (let j = 0; j < per && n < Math.min(ram.sticks, board.slots); j++, n++) { const side_ = j % 2 ? 1 : -1, off = 38 + Math.floor(j / 2) * 6; add('ram' + n, { x: x + side_ * off - 2, y: 70, z: 10, w: 3, d: 100, h: 24 }, [0, 0, 115], (g, b) => drawRAM(g, b, ram), n === 0 ? `RAM · ${ram.name}` : null); } });
-    for (let i = 0; i < 5; i++) add('sfan' + i, { x: 28 + i * 58, y: 232, z: 6, w: 50, d: 14, h: 42 }, [0, 60, 40], (g, b) => { box(g, b, '#0f172a'); const fr = front(g, b); sv('circle', { cx: 25, cy: 21, r: 18, fill: '#1e293b', stroke: '#475569' }, fr); }, i === 0 ? 'Lüfterreihe (redundant)' : null);
+    if (cpus < lay.sockets.length) L.push({ key: 'sockinfo', b: lay.sockets[1], draw: () => {}, label: 'Sockel 2 leer: Steckplätze von CPU 2 sind ohne CPU nicht nutzbar' });
+    slots.forEach((sl, i) => add('ram' + i, { x: sl.x + .2, y: sl.y + 3, z: BZ + 3, w: 3, d: sl.d - 6, h: 22 }, [0, 0, 115], (g, b) => drawRAM(g, b, ram), i === 0 ? `RAM · ${ram.name} (${slots.length} von ${board.slots} Steckplätzen, je Kanal ein Modul)` : null));
+    for (let i = 0; i < 5; i++) add('sfan' + i, { x: 28 + i * 58, y: 234, z: 6, w: 50, d: 14, h: 42 }, [0, 60, 40], (g, b) => { box(g, b, '#0f172a'); const fr = front(g, b); sv('circle', { cx: 25, cy: 21, r: 18, fill: '#1e293b', stroke: '#475569' }, fr); }, i === 0 ? 'Lüfterreihe (redundant, Luft strömt von vorn nach hinten)' : null);
     const nd = sto.drives || 0;
-    for (let i = 0; i < nd; i++) add('drive' + i, { x: 18 + i * 52, y: 288, z: 8, w: 46, d: 40, h: 24 }, [0, 130, 0], (g, b) => { box(g, b, i < 2 ? '#1e293b' : '#9ca3af'); const fr = front(g, b); sv('rect', { x: 4, y: 6, width: 30, height: 12, rx: 2, fill: '#0f172a' }, fr); sv('circle', { cx: 40, cy: 12, r: 2.4, class: 'led disk' + (d.hw.up ? ' g blink-rnd' : ''), style: `animation-delay:${(i * 0.37) % 1}s` }, fr); txt(fr, 19, 15, i < 2 ? 'SSD' : 'HDD', 6); }, i === 0 ? `Laufwerke · ${sto.name}` : null);
-    if (sto.kind === 'raid') add('raid', { x: 250, y: 150, z: 10, w: 64, d: 30, h: 18 }, [40, 40, 70], (g, b) => { box(g, b, '#14532d'); const tp = top(g, b); txt(tp, 32, 19, 'RAID', 9, '#bbf7d0'); }, 'RAID-Controller (Ausfallsicherheit der Platten)');
+    for (let i = 0; i < nd; i++) add('drive' + i, { x: 18 + i * 52, y: 288, z: 8, w: 46, d: 40, h: 24 }, [0, 130, 0], (g, b) => { box(g, b, i < 2 ? '#1e293b' : '#9ca3af'); const fr = front(g, b); sv('rect', { x: 4, y: 6, width: 30, height: 12, rx: 2, fill: '#0f172a' }, fr); sv('circle', { cx: 40, cy: 12, r: 2.4, class: 'led disk' + (d.hw.up ? ' g blink-rnd' : ''), style: `animation-delay:${(i * 0.37) % 1}s` }, fr); txt(fr, 19, 15, i < 2 ? 'SSD' : 'HDD', 6); }, i === 0 ? `Laufwerke · ${sto.name} (Hot-Swap-Schächte)` : null);
+    if (sto.kind === 'raid') { const r = lay.risers[1]; add('raid', { x: r.x + 4, y: r.y + 2, z: BZ + 4, w: r.w - 8, d: 5, h: 50 }, [0, -60, 90], (g, b) => { box(g, b, '#14532d'); const fr = front(g, b); txt(fr, b.w / 2, 20, 'RAID-Controller', 6, '#bbf7d0'); for (let j = 0; j < 4; j++) sv('rect', { x: 6 + j * 12, y: 30, width: 8, height: 6, fill: '#0f172a' }, fr); }, 'RAID-Controller im Riser 2 (Ausfallsicherheit der Platten)'); }
+    { const o = lay.ocp; add('ocpcard', { x: o.x + 1, y: o.y - 18, z: BZ + 2, w: o.w - 2, d: 30, h: 4 }, [0, -50, 30], (g, b) => { box(g, b, '#1e3a8a'); }, 'Netzwerkkarte (OCP 3.0) mit LAN 1 und LAN 2'); }
     for (let i = 0; i < psu.n; i++) add('psu' + i, { x: 352 + i * 50, y: 20, z: 6, w: 44, d: 170, h: 38 }, [130 + i * 60, 0, 0], (g, b) => { box(g, b, '#1f2937'); const tp = top(g, b); txt(tp, 22, 90, `${psu.w} W`, 9); sv('circle', { cx: 22, cy: 160, r: 3, class: 'led ' + (d.hw.plug[i] ? 'g' : '') }, tp); }, i === 0 ? `Netzteile · ${psu.name}` : null);
     add('cover', { x: 0, y: 0, z: 0, w: 460, d: 330, h: 70 }, [0, 0, 0], (g, b) => wire(g, b, { op: 1 - t * 0.85 }), null);
   }
@@ -248,44 +372,25 @@ function partsFor(d, e, t) {
   return L;
 }
 function qstage(d, e) { if (!plugged(d) || !d.hw.on || !e.errors.length) return null; return e.errors[0].stage; }
-function drawBoard(g, b, board, cpu, qst, cpus = 1) {
-  box(g, b, board.color);
-  const tp = top(g, b), intel = cpu.v === 'intel';
-  for (let i = 0; i < 12; i++) sv('line', { x1: 6, y1: 8 + i * (b.d / 12), x2: b.w - 6, y2: 8 + i * (b.d / 12), stroke: 'rgba(148,163,184,.10)' }, tp);
-  const sockets = b.w > 250 ? (cpus === 2 ? [80 - b.x, 210 - b.x] : [140 - b.x]) : [101 - b.x];
-  sockets.forEach(cx => {
-    const sz = b.w > 250 ? 50 : 34, sy = b.w > 250 ? 112 - b.y : 61 - b.y;
-    sv('rect', { x: cx - sz / 2, y: sy - sz / 2, width: sz, height: sz, fill: '#cbd5e1', stroke: '#64748b' }, tp);
-    const pga = board.socket === 'AM4';
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) sv('circle', { cx: cx - sz / 2 + 4 + i * (sz - 8) / 5, cy: sy - sz / 2 + 4 + j * (sz - 8) / 5, r: pga ? 0.9 : 0.7, fill: pga ? '#334155' : '#b45309' }, tp);
-    if (!pga) sv('line', { x1: cx + sz / 2 + 2, y1: sy - sz / 2, x2: cx + sz / 2 + 2, y2: sy + sz / 2, stroke: '#94a3b8', 'stroke-width': 1.5 }, tp);
-    txt(tp, cx, sy + sz / 2 + 7, board.socket + (pga ? ' · Löcher (Pins an CPU)' : ' · Pins im Sockel'), 4.5, '#e2e8f0');
-  });
-  const slots = Math.min(board.slots, b.w > 250 ? 16 : 4);
-  if (b.w <= 250) for (let i = 0; i < slots; i++) sv('rect', { x: (b.w > 150 ? 120 : 98) + i * 8, y: 10, width: 3, height: 84, fill: '#0f172a' }, tp);
-  if (b.w <= 250) { sv('rect', { x: 10, y: 106, width: 120, height: 5, fill: '#0f172a' }, tp); sv('rect', { x: 10, y: 122, width: 120, height: 4, fill: '#0f172a' }, tp); }
-  const chip = b.w > 250 ? [200, 170] : [b.w - 40, b.d - 34];
-  sv('rect', { x: chip[0], y: chip[1], width: 22, height: 18, fill: '#475569' }, tp); txt(tp, chip[0] + 11, chip[1] + 11, board.socket.startsWith('LGA') ? (board.id.startsWith('srv') ? 'C741' : board.id.split('-')[0].toUpperCase()) : (board.id.startsWith('srv') ? 'SP5' : board.id.split('-')[0].toUpperCase()), 5);
-  const qs = ['CPU', 'DRAM', 'VGA', 'BOOT'];
-  qs.forEach((s, i) => { const lit = qst === s || (qst === 'PWR' && i === 0); sv('circle', { cx: 10 + i * 13, cy: b.d - 8, r: 2.6, class: 'led ' + (lit ? 'r blink' : '') }, tp); txt(tp, 10 + i * 13, b.d - 2, s, 3.5, '#cbd5e1'); });
-}
 function drawCPU(g, b, cpu) {
   const intel = cpu.v === 'intel';
   box(g, b, '#cbd5e1');
   const tp = top(g, b);
-  sv('rect', { x: 2, y: 2, width: b.w - 4, height: b.d - 4, rx: 1.5, fill: '#e2e8f0', stroke: '#94a3b8', 'stroke-width': .6 }, tp);
-  sv('rect', { x: 2, y: b.d - 7, width: b.w - 4, height: 5, fill: intel ? '#0071c5' : '#d9312b' }, tp);
-  txt(tp, b.w / 2, b.d / 2, intel ? 'INTEL' : 'AMD', b.w > 30 ? 7 : 5, '#334155');
-  txt(tp, b.w / 2, b.d - 3.4, cpu.socket, 3.4, '#fff');
-  if (cpu.socket === 'AM4') { const fr = front(g, b); for (let i = 0; i < 10; i++) sv('line', { x1: 2 + i * 2.4, y1: b.h, x2: 2 + i * 2.4, y2: b.h + 3, stroke: '#ca8a04', 'stroke-width': .7 }, fr); }
+  sv('rect', { x: 1.5, y: 1.5, width: b.w - 3, height: b.d - 3, rx: 1.5, fill: '#e2e8f0', stroke: '#94a3b8', 'stroke-width': .5 }, tp);
+  sv('rect', { x: 1.5, y: b.d - 6, width: b.w - 3, height: 4.5, fill: intel ? '#0071c5' : '#d9312b' }, tp);
+  txt(tp, b.w / 2, b.d / 2, intel ? 'INTEL' : 'AMD', b.w > 30 ? 7 : 4.5, '#334155');
+  txt(tp, b.w / 2, b.d - 2.8, cpu.socket, 3, '#fff');
+  sv('path', { d: 'M1.5 4 L4 1.5 L1.5 1.5 Z', fill: '#ca8a04' }, tp);
+  if (cpu.socket === 'AM4') { const fr = front(g, b); for (let i = 0; i < 10; i++) sv('line', { x1: 2 + i * 2.2, y1: b.h, x2: 2 + i * 2.2, y2: b.h + 3, stroke: '#ca8a04', 'stroke-width': .7 }, fr); }
 }
 function drawRAM(g, b, ram) {
-  const ecc = ram.type.includes('RDIMM');
-  box(g, b, ram.type.startsWith('DDR5') ? '#166534' : '#1e3a8a');
-  const fr = side(g, b);
-  for (let i = 0; i < (ecc ? 9 : 8); i++) sv('rect', { x: 4 + i * (b.d - 8) / (ecc ? 9 : 8), y: 6, width: (b.d - 8) / (ecc ? 9 : 8) - 2, height: 8, fill: '#0f172a' }, fr);
-  sv('rect', { x: 0, y: b.h - 3, width: b.d, height: 3, fill: '#ca8a04' }, fr);
-  sv('rect', { x: ram.type.startsWith('DDR5') ? b.d / 2 - 1 : b.d * 0.42, y: b.h - 3, width: 2, height: 3, fill: '#0b1220' }, fr);
+  const ecc = ram.type.includes('RDIMM'), d5 = ram.type.startsWith('DDR5');
+  box(g, b, d5 ? '#166534' : '#1e3a8a');
+  const along = b.w > b.d, L_ = along ? b.w : b.d, fr = along ? front(g, b) : side(g, b), n = ecc ? 9 : 8;
+  for (let i = 0; i < n; i++) sv('rect', { x: 3 + i * (L_ - 6) / n, y: 5, width: (L_ - 6) / n - 1.5, height: 7, fill: '#0f172a' }, fr);
+  if (d5) sv('rect', { x: L_ / 2 - 3, y: 13.5, width: 6, height: 2.5, fill: '#111827' }, fr);
+  sv('rect', { x: 0, y: b.h - 2.5, width: L_, height: 2.5, fill: '#ca8a04' }, fr);
+  sv('rect', { x: d5 ? L_ / 2 - .8 : L_ * 0.42, y: b.h - 2.5, width: 1.6, height: 2.5, fill: '#0b1220' }, fr);
 }
 function drawPortBlock(g, b, d) {
   box(g, b, '#1f2937');
@@ -321,7 +426,7 @@ function renderHW() {
   groups.forEach(([t, lbl]) => {
     const ds = list.filter(d => d.type === t); if (!ds.length) return;
     L.append(el('h4', {}, lbl));
-    ds.forEach(d => { hwEnsure(d); recompute(d); L.append(el('button', { class: 'hw-dev' + (d.id === H.sel ? ' active' : ''), onclick: () => { H.sel = d.id; renderHW(); } }, el('span', { class: 'hw-dot ' + d.hw.state }), d.name, el('small', {}, { an: 'läuft', aus: 'aus', nostrom: 'kein Strom', fehler: 'Startfehler' }[d.hw.state]))); });
+    ds.forEach(d => { hwEnsure(d); recompute(d); L.append(el('button', { class: 'hw-dev' + (d.id === H.sel ? ' active' : ''), onclick: () => { H.sel = d.id; H.z = { k: 1, cx: null, cy: null }; renderHW(); } }, el('span', { class: 'hw-dot ' + d.hw.state }), d.name, el('small', {}, { an: 'läuft', aus: 'aus', nostrom: 'kein Strom', fehler: 'Startfehler' }[d.hw.state]))); });
   });
   const d = H.sel && NET.byId(H.sel);
   $('#hw-title').textContent = d ? `${d.name} · ${NET.TYPES[d.type].label}` : 'Hardware-Werkstatt';
@@ -330,7 +435,11 @@ function renderHW() {
   $('#hw-t').value = H.t;
   if (!d) { $('#hw-svg').innerHTML = ''; $('#hw-panel').innerHTML = ''; return; }
   const e = recompute(d);
-  if (H.view === 'explode') drawExplode(d, e); else drawFront(d, e);
+  const hasPlan = d.hw.kind === 'pc' || d.hw.kind === 'server';
+  $$('#hw-viewtabs button').forEach(b => { if (b.dataset.v === 'plan') b.style.display = hasPlan ? '' : 'none'; });
+  if (H.view === 'plan' && !hasPlan) H.view = 'explode';
+  if (H.view === 'explode') drawExplode(d, e); else if (H.view === 'plan') drawPlan(d, e); else drawFront(d, e);
+  applyZoom();
   renderPanel(d, e);
 }
 function drawExplode(d, e) {
@@ -363,7 +472,8 @@ function drawExplode(d, e) {
     });
   }
   const pad = 30;
-  svg.setAttribute('viewBox', `${BB.x0 - pad} ${BB.y0 - pad} ${BB.x1 - BB.x0 + pad * 2} ${BB.y1 - BB.y0 + pad * 2}`);
+  H.vb = [BB.x0 - pad, BB.y0 - pad, BB.x1 - BB.x0 + pad * 2, BB.y1 - BB.y0 + pad * 2];
+  svg.setAttribute('viewBox', H.vb.join(' '));
   BB = null;
 }
 
@@ -371,7 +481,7 @@ function drawExplode(d, e) {
 function led(g, cx, cy, cls, attrs = {}) { return sv('circle', { cx, cy, r: 5, class: 'led ' + cls, ...attrs }, g); }
 function drawFront(d, e) {
   const svg = $('#hw-svg'); svg.innerHTML = '';
-  svg.setAttribute('viewBox', '0 0 960 560');
+  H.vb = [0, 0, 960, 560]; svg.setAttribute('viewBox', '0 0 960 560');
   sv('rect', { x: 0, y: 0, width: 960, height: 560, fill: 'var(--hw-bg2)' }, svg);
   const hw = d.hw, k = hw.kind, up = hw.up, st = hw.state;
   const pwrCls = st === 'an' ? 'g' : st === 'fehler' ? 'a blink' : st === 'aus' ? 'a dim' : '';
@@ -474,6 +584,126 @@ function drawFront(d, e) {
   }));
 }
 
+/* ======================= Mainboard-Plan (Draufsicht) ======================= */
+const TIPS = {
+  io: 'Rückseiten-I/O: USB, Netzwerk, Audio, Monitor-Ausgänge der CPU-Grafik', vrm: 'Spannungswandler (VRM) mit Kühlkörper: erzeugen die genaue CPU-Spannung',
+  eps: 'CPU-Stromanschluss (8-Pin EPS) vom Netzteil', socket: 'CPU-Sockel', dimm: 'DIMM-Steckplatz für Arbeitsspeicher', atx: '24-Pin-Hauptstromanschluss vom Netzteil',
+  chip: 'Chipsatz: verbindet CPU mit USB, SATA, weiteren PCIe-Lanes', pcie16: 'PCIe x16: für die Grafikkarte (verstärkt)', pcie1: 'PCIe x1: z. B. für Netzwerk- oder WLAN-Karten',
+  m2: 'M.2-Steckplatz für NVMe-SSDs', sata: 'SATA-Anschlüsse für 2,5″-SSDs und Festplatten', bat: 'CMOS-Batterie: hält Uhrzeit und BIOS-Einstellungen',
+  front: 'Frontpanel-Anschlüsse: Einschalter, Reset, LEDs', usb: 'Interne USB-Anschlüsse für die Gehäusefront', audio: 'Audio-Chip mit Kondensatoren', qled: 'Kontroll-LEDs: zeigen, an welcher Stufe der Start scheitert',
+  fan: 'Lüfteranschluss (CPU_FAN)', riser: 'Riser-Steckplatz: hier sitzen PCIe-Karten (z. B. RAID-Controller) im Winkel', ocp: 'OCP-3.0-Steckplatz für die Netzwerkkarte', bmc: 'BMC: eigener kleiner Rechner für Fernwartung (IPMI/Redfish), auch bei ausgeschaltetem Server',
+  pch: 'PCH (Chipsatz)', sas: 'SlimSAS: Datenkabel zur Laufwerks-Backplane vorne', pwr: 'Stromanschlüsse von den Netzteilen',
+};
+function drawPlan(d, e) {
+  const svg = $('#hw-svg'); svg.innerHTML = '';
+  const { board, cpu, ram, gpu, sto } = e, cpus = e.cpus || 1;
+  const lay = boardLayout(board, cpu, 0, 0, cpus), pc = lay.kind === 'pc';
+  const T = r => pc ? { x: r.y, y: r.x, w: r.d, h: r.w } : { x: r.x, y: r.y, w: r.w, h: r.d };
+  const W = pc ? lay.d : lay.w, Hh = pc ? lay.w : lay.d;
+  const fs = pc ? 4.2 : 5.2;
+  const g = sv('g', {}, svg);
+  sv('rect', { x: -40, y: -40, width: W + 400, height: Hh + 100, fill: 'var(--hw-bg2)' }, g);
+  sv('rect', { x: 0, y: 0, width: W, height: Hh, rx: 2, fill: board.color, stroke: '#0b1220', 'stroke-width': .8 }, g);
+  for (let i = 1; i < 20; i++) sv('line', { x1: 3, y1: i * Hh / 20, x2: W - 3, y2: i * Hh / 20 + (i % 4) * 1.5, stroke: 'rgba(148,163,184,.07)', 'stroke-width': .5 }, g);
+  [[5, 5], [W - 5, 5], [5, Hh - 5], [W - 5, Hh - 5], [W / 2, 5], [W / 2, Hh - 5]].forEach(([x, y]) => sv('circle', { cx: x, cy: y, r: 2, fill: '#cbd5e1', stroke: '#64748b', 'stroke-width': .4 }, g));
+  const outs = [];
+  const el_ = (r, fill, tip, label, o = {}) => {
+    const q = T(r); const gg = sv('g', { class: 'plan-el' }, g);
+    sv('rect', { x: q.x, y: q.y, width: q.w, height: q.h, rx: o.rx ?? .6, fill, stroke: o.stroke || 'rgba(0,0,0,.45)', 'stroke-width': .4 }, gg);
+    if (tip) sv('title', {}, gg).textContent = tip;
+    if (label) { if (o.inside && q.w > label.length * fs * 0.55) txt(gg, q.x + q.w / 2, q.y + q.h / 2 + fs * 0.35, label, fs, o.col || '#e2e8f0'); else outs.push({ x: q.x + q.w, y: q.y + q.h / 2, label }); }
+    return { q, gg };
+  };
+  const used = new Set(ramSlots(lay, Math.min(ram.sticks, board.slots), cpus));
+  if (pc) {
+    el_(lay.io, '#64748b', TIPS.io, 'Rückseiten-I/O');
+    lay.vrm.forEach((v, i) => el_(v, '#334155', TIPS.vrm, i === 0 ? 'Spannungswandler (VRM)' : null));
+    el_(lay.eps, '#111827', TIPS.eps, 'CPU-Strom 8-Pin');
+    el_(lay.atx24, '#111827', TIPS.atx, 'ATX 24-Pin');
+    el_(lay.chipset, '#475569', TIPS.chip, 'Chipsatz ' + board.id.split('-')[0].toUpperCase(), { inside: true });
+    lay.pcie.forEach(p => el_(p, p.x16 && !p.x4 ? '#cbd5e1' : '#111827', p.x16 ? (p.x4 ? 'PCIe x16-Steckplatz, aber nur mit 4 Lanes angebunden' : TIPS.pcie16) : TIPS.pcie1, p.name));
+    lay.m2.forEach(m => el_(m, '#0b1220', TIPS.m2, m.name));
+    lay.sata.forEach((st, i) => el_(st, '#1d4ed8', TIPS.sata, i === 0 ? 'SATA 1–4' : null));
+    el_(lay.front, '#111827', TIPS.front, 'Frontpanel'); el_(lay.usb, '#111827', TIPS.usb, 'USB intern'); el_(lay.audio, '#0f172a', TIPS.audio, 'Audio');
+    el_(lay.fanHdr, '#f8fafc', TIPS.fan, 'CPU_FAN');
+    const bq = T({ x: lay.battery.x, y: lay.battery.y, w: 0, d: 0 }); const bg = sv('g', { class: 'plan-el' }, g); sv('circle', { cx: bq.x, cy: bq.y, r: lay.battery.r, fill: '#e5e7eb', stroke: '#9ca3af' }, bg); sv('title', {}, bg).textContent = TIPS.bat; outs.push({ x: bq.x + 6, y: bq.y, label: 'CMOS-Batterie' });
+    const qq = T({ x: lay.qled.x, y: lay.qled.y, w: 0, d: 0 }); const qg = sv('g', { class: 'plan-el' }, g); const qst = qstage(d, e);
+    ['CPU', 'DRAM', 'VGA', 'BOOT'].forEach((s_, i) => { sv('circle', { cx: qq.x, cy: qq.y + i * 5, r: 1.6, class: 'led ' + (qst === s_ || (qst === 'PWR' && i === 0) ? 'r blink' : '') }, qg); txt(qg, qq.x - 3, qq.y + i * 5 + 1.3, s_, 2.6, '#cbd5e1', 'end'); });
+    sv('title', {}, qg).textContent = TIPS.qled; outs.push({ x: qq.x + 3, y: qq.y + 7, label: 'Kontroll-LEDs' });
+    lay.dimms.forEach(dm => { const r = el_(dm, used.has(dm) ? '#111827' : '#1f2937', `${TIPS.dimm} ${dm.name}${used.has(dm) ? ' – bestückt' : ' – frei'}`, null); txt(g, r.q.x + r.q.w / 2, r.q.y - 2, dm.name, 3.2, 'var(--text)'); });
+  } else {
+    lay.risers.forEach((r, i) => el_(r, '#111827', TIPS.riser, `Riser ${i + 1}`));
+    el_(lay.ocp, '#64748b', TIPS.ocp, 'OCP-NIC');
+    el_(lay.bmc, '#111827', TIPS.bmc, 'BMC', { inside: false });
+    el_(lay.pch, '#475569', TIPS.pch, 'PCH', { inside: true });
+    lay.m2.forEach((m, i) => el_(m, '#0f3d2e', TIPS.m2, i === 0 ? 'M.2 (Boot-SSD)' : null));
+    lay.slimsas.forEach((s_, i) => el_(s_, '#111827', TIPS.sas, i === 0 ? 'SlimSAS → Backplane' : null));
+    lay.pwr.forEach((p_, i) => el_(p_, '#111827', TIPS.pwr, i === 0 ? 'Strom vom Netzteil' : null));
+    lay.fanHdr.forEach((f, i) => el_(f, '#f8fafc', 'Lüfteranschluss', i === 0 ? 'Lüfteranschlüsse' : null));
+    lay.dimms.forEach(dm => { const r = el_(dm, used.has(dm) ? '#111827' : ((dm.cpu < cpus) ? '#1f2937' : '#374151'), `${TIPS.dimm} ${dm.name}${used.has(dm) ? ' – bestückt' : dm.cpu >= cpus ? ' – ohne CPU 2 nicht nutzbar' : ' – frei'}`, null); });
+    txt(g, W / 2, -6, 'Rückseite (Netzteile, Riser, Netzwerk)', 5, 'var(--muted)');
+    txt(g, W / 2, Hh + 10, 'Vorderseite (Lüfter, Laufwerke) – Luftstrom ↑', 5, 'var(--muted)');
+  }
+  lay.sockets.forEach((sk, i) => {
+    const r = el_(sk, board.socket === 'AM4' ? '#f1f5f9' : '#b45309', `${TIPS.socket} ${board.socket}: ${board.socket === 'AM4' ? 'Löcher – die Pins sitzen an der CPU (PGA)' : 'federnde Kontakte im Sockel (LGA)'}`, i === 0 ? `CPU-Sockel ${board.socket}` : null);
+    if (i < cpus) {
+      const q = r.q, intel = cpu.v === 'intel';
+      sv('rect', { x: q.x + 1.2, y: q.y + 1.2, width: q.w - 2.4, height: q.h - 2.4, rx: 1, fill: '#e2e8f0', stroke: '#94a3b8', 'stroke-width': .5, opacity: .95 }, g);
+      sv('rect', { x: q.x + 1.2, y: q.y + q.h - 4.5, width: q.w - 2.4, height: 3.3, fill: intel ? '#0071c5' : '#d9312b' }, g);
+      txt(g, q.x + q.w / 2, q.y + q.h / 2, intel ? 'INTEL' : 'AMD', pc ? 4 : 6, '#334155');
+    }
+  });
+  ramSlots(lay, Math.min(ram.sticks, board.slots), cpus).forEach(sl => { const q = T(sl); sv('rect', { x: q.x + .5, y: q.y + 2, width: q.w - 1, height: q.h - 4, fill: ram.type.startsWith('DDR5') ? '#16a34a' : '#2563eb', opacity: .9 }, g); });
+  if (pc && sto.kind === 'nvme') { const q = T(lay.m2[0]); sv('rect', { x: q.x + 1, y: q.y + 1, width: q.w - 2, height: q.h - 2, fill: '#065f46', stroke: '#ca8a04', 'stroke-width': .5 }, g); txt(g, q.x + q.w / 2, q.y + q.h / 2 + 1.4, 'NVMe-SSD', 3.8, '#d1fae5'); }
+  if (pc && gpu.id !== 'none') {
+    const sl = lay.pcie.find(x => x.x16 && !x.x4), len = Math.round((gpu.w > 250 ? 300 : gpu.w > 150 ? 267 : 240) * lay.s), thick = (gpu.fans || 2) >= 3 ? 32 : 26;
+    const q = T({ x: sl.x - 1, y: 0, w: thick, d: len });
+    sv('rect', { x: q.x, y: q.y, width: q.w, height: q.h, rx: 2, fill: 'rgba(239,68,68,.12)', stroke: '#ef4444', 'stroke-width': .8, 'stroke-dasharray': '3 2' }, g);
+    txt(g, q.x + q.w / 2, q.y + q.h / 2 + 1, `Grafikkarte (${gpu.name.replace('NVIDIA GeForce ', '').replace('AMD Radeon ', '')}) – verdeckt die Steckplätze darunter`, 3.4, '#fecaca');
+  }
+  if (!pc) {
+    if (e.sto.kind === 'raid') { const q = T(lay.risers[1]); sv('rect', { x: q.x + 2, y: q.y - 3, width: q.w - 4, height: q.h + 6, fill: 'rgba(34,197,94,.25)', stroke: '#22c55e', 'stroke-width': .6 }, g); txt(g, q.x + q.w / 2, q.y + q.h + 9, 'RAID-Controller', 4.4, '#bbf7d0'); }
+    const q = T(lay.ocp); sv('rect', { x: q.x, y: q.y, width: q.w, height: q.h, fill: 'rgba(59,130,246,.35)', stroke: '#3b82f6', 'stroke-width': .6 }, g);
+  }
+  outs.sort((a, b) => a.y - b.y);
+  let y = -8; const lx = W + 26;
+  outs.forEach(o => { y = Math.max(y + fs * 2.1, o.y); sv('polyline', { points: `${o.x},${o.y} ${lx - 10},${y} ${lx - 3},${y}`, fill: 'none', stroke: 'var(--hw-line)', 'stroke-width': .5 }, g); sv('circle', { cx: o.x, cy: o.y, r: .9, fill: 'var(--hw-line)' }, g); const t_ = sv('text', { x: lx, y: y + fs * 0.35, class: 'hw-label', style: `font-size:${fs * 1.15}px;stroke-width:${fs * 0.3}px` }, g); t_.textContent = o.label; });
+  const maxY = Math.max(Hh + 16, y + 8);
+  H.vb = [-14, -16, lx + 110 + 14, maxY + 20];
+  svg.setAttribute('viewBox', H.vb.join(' '));
+  txt(g, 0, maxY + 2, pc ? `${board.ff === 'mATX' ? 'Micro-ATX 244 × 244 mm' : 'ATX 305 × 244 mm'} · maßstabsgetreu · Maus über ein Bauteil für eine Erklärung` : 'Server-Mainboard · Maus über ein Bauteil für eine Erklärung', 3.6, 'var(--muted)', 'start');
+}
+
+/* ======================= Zoom und Verschieben ======================= */
+H.z = { k: 1, cx: null, cy: null };
+function applyZoom() {
+  const svg = $('#hw-svg'); if (!svg || !H.vb) return;
+  const [x, y, w, h] = H.vb, z = H.z;
+  if (z.k === 1) { svg.setAttribute('viewBox', H.vb.join(' ')); return; }
+  const cx = z.cx ?? x + w / 2, cy = z.cy ?? y + h / 2, nw = w / z.k, nh = h / z.k;
+  svg.setAttribute('viewBox', `${cx - nw / 2} ${cy - nh / 2} ${nw} ${nh}`);
+}
+function svgPoint(evt) { const svg = $('#hw-svg'), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const sc = Math.min(r.width / vb.width, r.height / vb.height); const ox = (r.width - vb.width * sc) / 2, oy = (r.height - vb.height * sc) / 2; return { x: vb.x + (evt.clientX - r.left - ox) / sc, y: vb.y + (evt.clientY - r.top - oy) / sc, sc }; }
+function bindZoom() {
+  const svg = $('#hw-svg');
+  svg.addEventListener('wheel', ev => {
+    if (H.view === 'front') return;
+    ev.preventDefault();
+    const p = svgPoint(ev), [x, y, w, h] = H.vb, z = H.z;
+    const cx = z.cx ?? x + w / 2, cy = z.cy ?? y + h / 2;
+    const k2 = Math.max(1, Math.min(8, z.k * (ev.deltaY < 0 ? 1.2 : 1 / 1.2)));
+    const f = z.k / k2;
+    z.cx = p.x + (cx - p.x) * f; z.cy = p.y + (cy - p.y) * f; z.k = k2;
+    if (k2 === 1) { z.cx = z.cy = null; }
+    applyZoom();
+  }, { passive: false });
+  let drag = null;
+  svg.addEventListener('pointerdown', ev => { if (H.view === 'front' || H.z.k === 1 || ev.button !== 0) return; drag = { x: ev.clientX, y: ev.clientY, cx: H.z.cx ?? H.vb[0] + H.vb[2] / 2, cy: H.z.cy ?? H.vb[1] + H.vb[3] / 2, sc: svgPoint(ev).sc }; svg.classList.add('panning'); });
+  window.addEventListener('pointermove', ev => { if (!drag) return; H.z.cx = drag.cx - (ev.clientX - drag.x) / drag.sc; H.z.cy = drag.cy - (ev.clientY - drag.y) / drag.sc; applyZoom(); });
+  window.addEventListener('pointerup', () => { drag = null; svg.classList.remove('panning'); });
+  svg.addEventListener('dblclick', () => { if (H.view === 'front') return; H.z = { k: 1, cx: null, cy: null }; applyZoom(); });
+}
+
 /* ======================= Rechte Seite: Bauteile und Prüfungen ======================= */
 function compatHint(slot, it, d) {
   const p = d.hw.parts, cpu = item('cpu', p.cpu), board = item('board', p.board);
@@ -558,7 +788,8 @@ window.addEventListener('seepark-traffic', ev => {
 
 /* ======================= Anbindung ======================= */
 function bind() {
-  $$('#hw-viewtabs button').forEach(b => b.addEventListener('click', () => { H.view = b.dataset.v; renderHW(); }));
+  bindZoom();
+  $$('#hw-viewtabs button').forEach(b => b.addEventListener('click', () => { H.view = b.dataset.v; H.z = { k: 1, cx: null, cy: null }; renderHW(); }));
   $('#hw-t').addEventListener('input', e => { H.t = +e.target.value; renderHW(); });
   $('#hw-anim').addEventListener('click', () => {
     if (H.anim) cancelAnimationFrame(H.anim);

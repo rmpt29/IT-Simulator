@@ -191,9 +191,9 @@
   <div class="hw-center">
     <div class="hw-top">
       <h2 id="hw-title">Hardware-Werkstatt</h2>
-      <div class="tabs" id="hw-viewtabs"><button data-v="explode" class="active">Explosionszeichnung</button><button data-v="front">Vorder-/Rückseite &amp; Strom</button></div>
+      <div class="tabs" id="hw-viewtabs"><button data-v="explode" class="active">Explosionszeichnung</button><button data-v="plan">Mainboard-Plan</button><button data-v="front">Vorder-/Rückseite &amp; Strom</button></div>
     </div>
-    <div class="hw-row" id="hw-explode-row"><label class="small">Zusammengebaut <input type="range" id="hw-t" min="0" max="1" step="0.01" value="0.75"> Explodiert</label><button id="hw-anim" class="primary">▶ Auseinander-/Zusammenbauen</button></div>
+    <div class="hw-row" id="hw-explode-row"><label class="small">Zusammengebaut <input type="range" id="hw-t" min="0" max="1" step="0.01" value="0.75"> Explodiert</label><button id="hw-anim" class="primary">▶ Auseinander-/Zusammenbauen</button><span class="tiny muted">Mausrad: zoomen · Ziehen: verschieben · Doppelklick: zurücksetzen</span></div>
     <div class="hw-stage"><svg id="hw-svg" preserveAspectRatio="xMidYMid meet"></svg></div>
   </div>
   <aside class="hw-right" id="hw-panel"></aside>
@@ -347,6 +347,7 @@
         <h3>Hardware-Werkstatt</h3>
         <ul class="steps">
           <li><b>Explosionszeichnung</b> von PC, Server, Switch, Router und Firewall: Schieberegler oder „Auseinander-/Zusammenbauen“. Jedes Bauteil ist beschriftet.</li>
+          <li><b>Mainboard-Plan:</b> das Board maßstabsgetreu von oben (ATX 305 × 244 mm, Micro-ATX 244 × 244 mm, Server-Board) mit allen Steckplätzen: Sockel, DIMM A1–B2, PCIe x16/x1, M.2, 24-Pin und 8-Pin, Chipsatz, SATA, CMOS-Batterie, Kontroll-LEDs, beim Server Riser, OCP, BMC und SlimSAS. Eingebaute Teile sind eingezeichnet (z. B. RAM in A2 + B2 für Dual Channel). Maus über ein Bauteil zeigt eine Erklärung. Mausrad zoomt.</li>
           <li><b>Bauteile tauschen</b> (PC und Server): CPU, Mainboard, RAM, Grafikkarte, Netzteil, Kühler, Speicher, Gehäuse. Die Prüfung meldet unpassende Sockel, falschen RAM-Typ (DDR4/DDR5, ECC), fehlende Grafik, zu schwache Netzteile und mehr. Beim Start leuchtet die Kontroll-LED (CPU, DRAM, VGA, BOOT) der fehlerhaften Stufe.</li>
           <li><b>Intel oder AMD:</b> Sockel, Pins (im Sockel oder an der CPU), Kernarten, integrierte Grafik, RAM – im Vergleich und in der Zeichnung.</li>
           <li><b>Vorder-/Rückseite &amp; Strom:</b> Netzkabel an der Buchse ein- oder ausstecken, Einschalter drücken. LEDs zeigen Strom, Festplatte sowie Link und Aktivität der Netzwerkports. Server haben zwei redundante Netzteile.</li>
