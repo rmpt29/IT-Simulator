@@ -262,6 +262,10 @@ function drawBoard(g, b, board, cpu, qst, lay, used) {
   const z = b.z + b.h, items = [];
   const it = (bb, h, col, deco, tag) => items.push({ b: { ...bb, z, h }, col, deco, tag });
   const lbl = (bb, s, size = 3.2, dy = 0) => items.push({ label: true, b: bb, s, size, dy });
+  /* große Aufdrucke wie auf der Platine: CPU, RAM, GPU, SSD … */
+  const big = (bb, s, dy = 0, size = 6.5) => items.push({ label: true, b: bb, s, size: size * BIGK, dy: dy + Math.sign(dy) * size * (BIGK - 1) * 0.45, col: '#fde047', big: true });
+  const BIGK = lay.kind === 'pc' ? 1.5 : 1.8;
+  const grp = a => { const x0 = Math.min(...a.map(q => q.x)), y0 = Math.min(...a.map(q => q.y)), x1 = Math.max(...a.map(q => q.x + q.w)), y1 = Math.max(...a.map(q => q.y + q.d)); return { x: x0, y: y0, w: x1 - x0, d: y1 - y0 }; };
   const used_ = new Set(used || []);
   // CPU-Sockel
   lay.sockets.forEach(sk => it(sk, 1.6, '#94a3b8', (gg, bb) => {
@@ -272,23 +276,26 @@ function drawBoard(g, b, board, cpu, qst, lay, used) {
     if (board.ff !== 'Server') { sv('line', { x1: bb.w + 1.5, y1: 0, x2: bb.w + 1.5, y2: bb.d, stroke: '#cbd5e1', 'stroke-width': 1.2 }, t2); sv('line', { x1: bb.w + 1.5, y1: 0, x2: bb.w + 5, y2: -2, stroke: '#cbd5e1', 'stroke-width': 1.2 }, t2); }
     else { sv('rect', { x: -2, y: -2, width: bb.w + 4, height: bb.d + 4, fill: 'none', stroke: '#cbd5e1', 'stroke-width': 1.4 }, t2); }
   }, 'socket'));
-  lay.sockets.forEach(sk => lbl(sk, `${board.socket} – ${board.socket === 'AM4' ? 'Löcher, Pins an der CPU (PGA)' : 'Kontakte im Sockel (LGA)'}`, 3, sk.d / 2 + 6));
+  lay.sockets.forEach((sk, i) => { big(sk, lay.sockets.length > 1 ? `CPU ${i + 1}` : 'CPU', sk.d / 2 + 8); lbl(sk, `${board.socket} – ${board.socket === 'AM4' ? 'Pins an der CPU (PGA)' : 'Kontakte im Sockel (LGA)'}`, 2.8, sk.d / 2 + 12.5); });
   if (lay.kind === 'pc') {
     it(lay.io, 14, '#64748b', (gg, bb) => { const fr = side(gg, bb); for (let i = 0; i < 5; i++) sv('rect', { x: 2 + i * (bb.d - 4) / 5, y: 3, width: (bb.d - 4) / 5 - 1.5, height: 4, fill: '#0f172a' }, fr); }, 'io');
     lay.vrm.forEach(v => it(v, 7, '#334155', (gg, bb) => { const t2 = top(gg, bb); const along = bb.w > bb.d; for (let i = 2; i < (along ? bb.w : bb.d) - 1; i += 2.2) sv('line', along ? { x1: i, y1: .8, x2: i, y2: bb.d - .8, stroke: 'rgba(148,163,184,.35)', 'stroke-width': .5 } : { x1: .8, y1: i, x2: bb.w - .8, y2: i, stroke: 'rgba(148,163,184,.35)', 'stroke-width': .5 }, t2); }, 'vrm'));
     lay.dimms.forEach(dm => it(dm, 3, used_.has(dm) ? '#111827' : '#1f2937', (gg, bb) => { const t2 = top(gg, bb); sv('rect', { x: 0, y: 0, width: 3, height: bb.d, fill: '#e5e7eb' }, t2); sv('rect', { x: bb.w - 3, y: 0, width: 3, height: bb.d, fill: '#e5e7eb' }, t2); sv('line', { x1: 3, y1: bb.d / 2, x2: bb.w - 3, y2: bb.d / 2, stroke: '#6b7280', 'stroke-width': .5 }, t2); }, 'dimm'));
     lay.dimms.forEach(dm => lbl({ ...dm, x: dm.x + dm.w + 4 }, dm.name, 3.4));
+    { const g_ = grp(lay.dimms); big(g_, 'RAM', g_.d / 2 + 7); }
+    { const gp = lay.pcie.find(x => x.x16 && !x.x4); big(gp, 'GPU', -gp.d / 2 - 3); }
+    big(lay.m2[0], 'SSD', -6, 5.5);
     lay.pcie.forEach(pc => it(pc, 3.2, pc.x16 && !pc.x4 ? '#cbd5e1' : '#111827', (gg, bb) => { const t2 = top(gg, bb); sv('line', { x1: bb.w / 2, y1: 1, x2: bb.w / 2, y2: bb.d - 1, stroke: '#475569', 'stroke-width': .5 }, t2); sv('rect', { x: .5, y: bb.d * (pc.x16 ? 0.13 : 0.4), width: bb.w - 1, height: .8, fill: '#0b1220' }, t2); }, 'pcie'));
     lay.pcie.forEach(pc => lbl({ ...pc, y: pc.y + pc.d + 2 }, pc.name, 3));
     lay.m2.forEach(m => { it({ x: m.x, y: m.y, w: m.w, d: 3 }, 2, '#111827', null, 'm2'); it({ x: m.x + m.w / 2 - 1, y: m.y + m.d - 2, w: 2, d: 2 }, 2.5, '#d4d4d8', null, 'm2'); lbl({ ...m, y: m.y + m.d / 2 }, m.name, 3); });
     it(lay.atx24, 5, '#111827', (gg, bb) => { const t2 = top(gg, bb); for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) sv('rect', { x: 1 + i * (bb.w - 2) / 12, y: 1 + j * (bb.d - 2) / 2, width: (bb.w - 2) / 12 - .6, height: (bb.d - 2) / 2 - .6, fill: '#334155' }, t2); }, 'atx');
-    lbl({ ...lay.atx24, x: lay.atx24.x - 4 }, 'ATX 24-Pin', 3.2, -4);
+    big({ ...lay.atx24, x: lay.atx24.x + lay.atx24.w + 14 }, 'Netzteil', 2, 4.5); lbl(lay.atx24, '24-Pin', 3, 1.2);
     it(lay.eps, 5, '#111827', (gg, bb) => { const t2 = top(gg, bb); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) sv('rect', { x: .8 + i * (bb.w - 1.6) / 4, y: .8 + j * (bb.d - 1.6) / 2, width: (bb.w - 1.6) / 4 - .5, height: (bb.d - 1.6) / 2 - .5, fill: '#334155' }, t2); }, 'eps');
-    lbl(lay.eps, 'CPU 8-Pin', 3, -4);
+    lbl(lay.eps, 'CPU-Strom 8-Pin', 3, -4);
     it(lay.chipset, 5, '#475569', (gg, bb) => { const t2 = top(gg, bb); txt(t2, bb.w / 2, bb.d / 2 + 2, board.id.split('-')[0].toUpperCase(), 5, '#e2e8f0'); }, 'chip');
     lbl({ ...lay.chipset, y: lay.chipset.y + lay.chipset.d + 4 }, 'Chipsatz', 3.2);
     lay.sata.forEach(st => it(st, 4, '#1d4ed8', null, 'sata'));
-    lbl({ ...lay.sata[0], x: lay.sata[0].x, y: lay.sata[0].y - 3 }, 'SATA', 3.2);
+    { const g_ = grp(lay.sata); big(g_, 'SATA', -g_.d / 2 - 3, 4.5); }
     it({ x: lay.front.x, y: lay.front.y, w: lay.front.w, d: lay.front.d }, 2.5, '#111827', null, 'hdr');
     it({ x: lay.usb.x, y: lay.usb.y, w: lay.usb.w, d: lay.usb.d }, 2.5, '#111827', null, 'hdr');
     it(lay.audio, 1, '#0f172a', (gg, bb) => { const t2 = top(gg, bb); for (let i = 0; i < 3; i++) sv('circle', { cx: 2 + i * 3.5, cy: bb.d + 3, r: 1.3, fill: '#ca8a04' }, t2); }, 'audio');
@@ -297,20 +304,22 @@ function drawBoard(g, b, board, cpu, qst, lay, used) {
       const qx = lay.qled.x - b.x, qy = lay.qled.y - b.y; ['CPU', 'DRAM', 'VGA', 'BOOT'].forEach((s_, i) => { const lit = qst === s_ || (qst === 'PWR' && i === 0); sv('circle', { cx: qx + i * 6, cy: qy, r: 1.6, class: 'led ' + (lit ? 'r blink' : '') }, t2); txt(t2, qx + i * 6, qy + 4.2, s_, 2.1, '#cbd5e1'); }); } });
   } else {
     lay.dimms.forEach((dm, i) => it(dm, 3, (Math.floor(i / 2) % 2) ? '#1e3a8a' : '#111827', (gg, bb) => { const t2 = top(gg, bb); sv('rect', { x: 0, y: 0, width: bb.w, height: 3, fill: '#e5e7eb' }, t2); sv('rect', { x: 0, y: bb.d - 3, width: bb.w, height: 3, fill: '#e5e7eb' }, t2); }, 'dimm'));
+    for (let c = 0; c < lay.sockets.length; c++) [0, 1].forEach(sd => { const mine = lay.dimms.filter(dm => dm.cpu === c), half = mine.length / 2; const g_ = grp(mine.slice(sd * half, sd * half + half)); big(g_, 'RAM', -g_.d / 2 - 4, 6); });
     lay.risers.forEach((r, i) => { it(r, 4, '#111827', null, 'riser'); lbl({ ...r, y: r.y + r.d + 3 }, `Riser ${i + 1} (PCIe)`, 3.4); });
-    it(lay.ocp, 6, '#64748b', null, 'ocp'); lbl({ ...lay.ocp, y: lay.ocp.y + lay.ocp.d + 3 }, 'OCP-NIC', 3.4);
+    big(lay.risers[1], 'Erweiterungskarten', lay.risers[1].d / 2 + 9, 4.5);
+    it(lay.ocp, 6, '#64748b', null, 'ocp'); lbl({ ...lay.ocp, y: lay.ocp.y + lay.ocp.d + 3 }, 'OCP-NIC', 3.4); big({ ...lay.ocp, x: lay.ocp.x - 12 }, 'Netzwerk', lay.ocp.d / 2 + 9, 4.5);
     it(lay.bmc, 2, '#111827', (gg, bb) => { const t2 = top(gg, bb); txt(t2, bb.w / 2, bb.d / 2 + 1.5, 'BMC', 4, '#e2e8f0'); }, 'bmc');
     lbl({ ...lay.bmc, x: lay.bmc.x + lay.bmc.w + 4 }, 'BMC (Fernwartung, Grafik)', 3.4);
     it(lay.pch, 6, '#475569', (gg, bb) => { const t2 = top(gg, bb); txt(t2, bb.w / 2, bb.d / 2 + 2, board.socket === 'SP5' ? '' : 'C741', 5, '#e2e8f0'); }, 'pch');
-    lay.m2.forEach(m => it(m, 1.6, '#0f3d2e', null, 'm2')); lbl({ ...lay.m2[0], y: lay.m2[0].y - 4 }, 'M.2 (Boot)', 3.4);
-    lay.slimsas.forEach(s_ => it(s_, 4, '#111827', null, 'sas')); lbl({ ...lay.slimsas[0], y: lay.slimsas[0].y - 4 }, 'SlimSAS → Laufwerks-Backplane', 3.4);
-    lay.pwr.forEach(p_ => it(p_, 6, '#111827', null, 'pwr')); lbl({ ...lay.pwr[0], x: lay.pwr[0].x - 30 }, 'Strom vom Netzteil', 3.4);
+    lay.m2.forEach(m => it(m, 1.6, '#0f3d2e', null, 'm2')); { const g_ = grp(lay.m2); big(g_, 'SSD', -g_.d / 2 - 9, 5); lbl(g_, 'M.2 (Boot)', 3.4, -g_.d / 2 - 4); }
+    lay.slimsas.forEach(s_ => it(s_, 4, '#111827', null, 'sas')); { const g_ = grp(lay.slimsas); big(g_, 'Laufwerke', -g_.d / 2 - 9, 5); lbl(g_, 'SlimSAS → Backplane', 3.4, -g_.d / 2 - 3.5); }
+    lay.pwr.forEach(p_ => it(p_, 6, '#111827', null, 'pwr')); { const g_ = grp(lay.pwr); big({ ...g_, x: g_.x - 16 }, 'Netzteil', 0, 5); }
     lay.fanHdr.forEach(f => it(f, 2.5, '#f8fafc', null, 'hdr'));
   }
   items.filter(x => !x.label && !x.deco2).sort((p, q) => dep(p.b.x + p.b.w / 2, p.b.y + p.b.d / 2) - dep(q.b.x + q.b.w / 2, q.b.y + q.b.d / 2)).forEach(x => { const gg = box(g, x.b, x.col); if (x.deco) x.deco(g, x.b); });
   items.filter(x => x.deco2).forEach(x => x.f(g));
   const t3 = top(g, b);
-  items.filter(x => x.label).forEach(x => txt(t3, x.b.x - b.x + x.b.w / 2, x.b.y - b.y + x.b.d / 2 + x.dy, x.s, x.size, '#cbd5e1'));
+  items.filter(x => x.label).forEach(x => { const t_ = txt(t3, x.b.x - b.x + x.b.w / 2, x.b.y - b.y + x.b.d / 2 + x.dy, x.s, x.size, x.col || '#cbd5e1'); if (x.big) { t_.setAttribute('font-weight', 800); t_.setAttribute('letter-spacing', '0.04em'); } });
 }
 
 /* Teile eines Geräts mit Position (zusammengebaut) und Explosionsrichtung */
