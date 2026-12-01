@@ -559,5 +559,6 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; }
 @media (max-width: 900px) { .hw { grid-template-columns: 1fr; height: auto; } .hw-stage { height: 60vh; } .hw-left, .hw-right { border: none; } }
 
 #hw-svg.panning { cursor: grabbing; }
+#hw-svg.rotating { cursor: ew-resize; }
 .plan-el { cursor: help; }
 .plan-el:hover rect { stroke: #22d3ee; stroke-width: .9; }

@@ -159,7 +159,13 @@ function commit(d, msg) { recompute(d); X.changed(); renderHW(); if (msg) toast(
 /* ======================= Zeichnen: Isometrie ======================= */
 const C = Math.cos(Math.PI / 6), S0 = 0.5;
 let BB;
-const P = (x, y, z) => { const p = [(x - y) * C, (x + y) * S0 - z]; if (BB) { BB.x0 = Math.min(BB.x0, p[0]); BB.x1 = Math.max(BB.x1, p[0]); BB.y0 = Math.min(BB.y0, p[1]); BB.y1 = Math.max(BB.y1, p[1]); } return p; };
+/* Drehung um die senkrechte Achse (nur Explosionszeichnung) */
+let ROT = { c: 1, s: 0, cx: 0, cy: 0 };
+const R2 = (x, y) => { const dx = x - ROT.cx, dy = y - ROT.cy; return [ROT.cx + dx * ROT.c - dy * ROT.s, ROT.cy + dx * ROT.s + dy * ROT.c]; };
+const dep = (x, y, z = 0) => { const [a, b] = R2(x, y); return a + b + z; };
+const vis = (nx, ny) => (nx * ROT.c - ny * ROT.s) + (nx * ROT.s + ny * ROT.c) > 1e-6;
+const faceShade = (nx, ny) => -0.15 + 0.07 * ((nx * ROT.c - ny * ROT.s) - (nx * ROT.s + ny * ROT.c));
+const P = (x, y, z) => { [x, y] = R2(x, y); const p = [(x - y) * C, (x + y) * S0 - z]; if (BB) { BB.x0 = Math.min(BB.x0, p[0]); BB.x1 = Math.max(BB.x1, p[0]); BB.y0 = Math.min(BB.y0, p[1]); BB.y1 = Math.max(BB.y1, p[1]); } return p; };
 const pts = a => a.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -170,16 +176,19 @@ function box(g, b, col, o = {}) {
   const { x, y, z, w, d, h } = b;
   const gg = sv('g', { class: 'iso' + (o.cls ? ' ' + o.cls : ''), opacity: o.op ?? null }, g);
   const st = { stroke: o.stroke || 'rgba(15,23,42,.35)', 'stroke-width': 0.8, 'stroke-linejoin': 'round' };
-  sv('polygon', { points: pts([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)]), fill: shade(col, -0.22), ...st }, gg);
-  sv('polygon', { points: pts([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)]), fill: shade(col, -0.08), ...st }, gg);
+  [[0, 1, [[x, y + d], [x + w, y + d]]], [1, 0, [[x + w, y], [x + w, y + d]]], [0, -1, [[x, y], [x + w, y]]], [-1, 0, [[x, y], [x, y + d]]]].forEach(([nx, ny, [a, b2]]) => {
+    if (vis(nx, ny)) sv('polygon', { points: pts([P(a[0], a[1], z), P(b2[0], b2[1], z), P(b2[0], b2[1], z + h), P(a[0], a[1], z + h)]), fill: shade(col, faceShade(nx, ny)), ...st }, gg);
+  });
   sv('polygon', { points: pts([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)]), fill: shade(col, 0.12), ...st }, gg);
   return gg;
 }
-const top = (g, b) => { const [tx, ty] = P(b.x, b.y, b.z + b.h); return sv('g', { transform: `matrix(${C},${S0},${-C},${S0},${tx},${ty})` }, g); };
-const front = (g, b) => { const [tx, ty] = P(b.x, b.y + b.d, b.z + b.h); return sv('g', { transform: `matrix(${C},${S0},0,1,${tx},${ty})` }, g); };
-const side = (g, b) => { const [tx, ty] = P(b.x + b.w, b.y + b.d, b.z + b.h); return sv('g', { transform: `matrix(${C},${-S0},0,1,${tx},${ty})` }, g); };
+/* Fläche als 2D-Koordinatensystem: Ursprung o, Achse u (+1 in u-Richtung), Achse v */
+const face = (g, o, u, v, show = true) => { const O = P(...o), U = P(...u), V = P(...v); return sv('g', { transform: `matrix(${U[0] - O[0]},${U[1] - O[1]},${V[0] - O[0]},${V[1] - O[1]},${O[0]},${O[1]})`, display: show ? null : 'none' }, g); };
+const top = (g, b) => { const z = b.z + b.h; return face(g, [b.x, b.y, z], [b.x + 1, b.y, z], [b.x, b.y + 1, z]); };
+const front = (g, b) => { const y = b.y + b.d, z = b.z + b.h; return face(g, [b.x, y, z], [b.x + 1, y, z], [b.x, y, z - 1], vis(0, 1)); };
+const side = (g, b) => { const x = b.x + b.w, y = b.y + b.d, z = b.z + b.h; return face(g, [x, y, z], [x, y - 1, z], [x, y, z - 1], vis(1, 0)); };
 function wire(g, b, o = {}) {
-  const { x, y, z, w, d, h } = b; const e = [[P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h), P(x, y, z + h)], [P(x, y + d, z), P(x + w, y + d, z), P(x + w, y, z)], [P(x, y + d, z), P(x, y + d, z + h)], [P(x + w, y + d, z), P(x + w, y + d, z + h)], [P(x + w, y, z), P(x + w, y, z + h)]];
+  const { x, y, z, w, d, h } = b; const e = [[P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h), P(x, y, z + h)], [P(x, y, z), P(x + w, y, z), P(x + w, y + d, z), P(x, y + d, z), P(x, y, z)], [P(x, y, z), P(x, y, z + h)], [P(x, y + d, z), P(x, y + d, z + h)], [P(x + w, y + d, z), P(x + w, y + d, z + h)], [P(x + w, y, z), P(x + w, y, z + h)]];
   e.forEach(l => sv('polyline', { points: pts(l), fill: 'none', stroke: o.color || '#64748b', 'stroke-width': 1.2, 'stroke-dasharray': '5 4', opacity: o.op ?? 1 }, g));
 }
 const fanTop = (g, b, cx, cy, r, col = '#0f172a') => { const t = top(g, b); sv('circle', { cx, cy, r, fill: col, stroke: '#475569', 'stroke-width': 1 }, t); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; sv('path', { d: `M${cx} ${cy} q${Math.cos(a) * r * .5} ${Math.sin(a) * r * .5} ${Math.cos(a + .6) * r * .9} ${Math.sin(a + .6) * r * .9}`, stroke: '#64748b', 'stroke-width': 2, fill: 'none' }, t); } sv('circle', { cx, cy, r: r * .25, fill: '#334155' }, t); return t; };
@@ -222,8 +231,8 @@ function boardLayout(board, cpu, bx, by, cpus = 1) {
   const per = board.slots / centers.length, side = per / 2;
   const dimms = [];
   centers.forEach((c, ci) => {
-    for (let i = 0; i < side; i++) dimms.push({ ...R(c - sw_ / 2 - 8 - (side - i) * 5, c - sw_ / 2 - 8 - (side - i) * 5 + 3.4, 54, 147), cpu: ci, name: `CPU${ci + 1}_${String.fromCharCode(65 + i)}1` });
-    for (let i = 0; i < side; i++) dimms.push({ ...R(c + sw_ / 2 + 8 + i * 5, c + sw_ / 2 + 8 + i * 5 + 3.4, 54, 147), cpu: ci, name: `CPU${ci + 1}_${String.fromCharCode(65 + side + i)}1` });
+    for (let i = 0; i < side; i++) dimms.push({ ...R(c - sw_ / 2 - 15 - (side - i) * 5, c - sw_ / 2 - 15 - (side - i) * 5 + 3.4, 54, 147), cpu: ci, name: `CPU${ci + 1}_${String.fromCharCode(65 + i)}1` });
+    for (let i = 0; i < side; i++) dimms.push({ ...R(c + sw_ / 2 + 15 + i * 5, c + sw_ / 2 + 15 + i * 5 + 3.4, 54, 147), cpu: ci, name: `CPU${ci + 1}_${String.fromCharCode(65 + side + i)}1` });
   });
   return {
     kind: 'server', w: 310, d: 200,
@@ -298,7 +307,7 @@ function drawBoard(g, b, board, cpu, qst, lay, used) {
     lay.pwr.forEach(p_ => it(p_, 6, '#111827', null, 'pwr')); lbl({ ...lay.pwr[0], x: lay.pwr[0].x - 30 }, 'Strom vom Netzteil', 3.4);
     lay.fanHdr.forEach(f => it(f, 2.5, '#f8fafc', null, 'hdr'));
   }
-  items.filter(x => !x.label && !x.deco2).sort((p, q) => (p.b.x + p.b.w / 2 + p.b.y + p.b.d / 2) - (q.b.x + q.b.w / 2 + q.b.y + q.b.d / 2)).forEach(x => { const gg = box(g, x.b, x.col); if (x.deco) x.deco(g, x.b); });
+  items.filter(x => !x.label && !x.deco2).sort((p, q) => dep(p.b.x + p.b.w / 2, p.b.y + p.b.d / 2) - dep(q.b.x + q.b.w / 2, q.b.y + q.b.d / 2)).forEach(x => { const gg = box(g, x.b, x.col); if (x.deco) x.deco(g, x.b); });
   items.filter(x => x.deco2).forEach(x => x.f(g));
   const t3 = top(g, b);
   items.filter(x => x.label).forEach(x => txt(t3, x.b.x - b.x + x.b.w / 2, x.b.y - b.y + x.b.d / 2 + x.dy, x.s, x.size, '#cbd5e1'));
@@ -332,6 +341,7 @@ function partsFor(d, e, t) {
     }
     add('psu', { x: 210, y: 140, z: 6, w: 80, d: 70, h: 52 }, [120, 0, 0], (g, b) => { box(g, b, '#1f2937'); fanTop(g, b, 40, 35, 26); const fr = front(g, b); txt(fr, b.w / 2, 30, `${psu.w} W`, 10); }, `Netzteil · ${psu.name}`);
     if (sto.kind === 'ssd' || sto.kind === 'hdd') add('drive', { x: 215, y: 20, z: 6, w: 64, d: 46, h: sto.kind === 'hdd' ? 18 : 8 }, [110, -50, 0], (g, b) => { box(g, b, sto.kind === 'hdd' ? '#9ca3af' : '#1e293b'); const tp = top(g, b); if (sto.kind === 'hdd') sv('circle', { cx: 32, cy: 23, r: 16, fill: '#cbd5e1', stroke: '#64748b' }, tp); else txt(tp, 32, 26, 'SSD', 9); }, `Laufwerk · ${sto.name} (am SATA-Port)`);
+    if (L.at(-1).key === 'drive') L.at(-1).short = sto.kind === 'hdd' ? 'HDD' : 'SSD';
     add('fan', { x: 225, y: 100, z: 70, w: 60, d: 12, h: 60 }, [70, 0, 50], (g, b) => { box(g, b, '#0f172a'); const fr = front(g, b); sv('circle', { cx: 30, cy: 30, r: 25, fill: '#1e293b', stroke: '#475569' }, fr); sv('circle', { cx: 30, cy: 30, r: 7, fill: '#334155' }, fr); }, 'Gehäuselüfter');
     add('cover', { x: 0, y: 0, z: 0, w: 300, d: 220, h: 180 }, [0, 0, 0], (g, b) => wire(g, b, { op: 1 - t * 0.85 }), null);
   }
@@ -414,7 +424,7 @@ function portState(d, i) {
 function portLabel(d, i) { return d.type === 'firewall' ? NET.fwIfName(d, i) : d.ifaces[i].name; }
 
 /* ======================= Seite ======================= */
-const H = { sel: null, view: 'explode', t: 0.75, anim: null };
+const H = { sel: null, view: 'explode', t: 0.75, anim: null, rot: 0 };
 function devices() { return NET.state().devices.filter(d => SUPPORTED.includes(d.type)); }
 function renderHW() {
   const page = $('#page-hardware'); if (!page || page.hidden) return;
@@ -432,7 +442,7 @@ function renderHW() {
   $('#hw-title').textContent = d ? `${d.name} · ${NET.TYPES[d.type].label}` : 'Hardware-Werkstatt';
   $$('#hw-viewtabs button').forEach(b => b.classList.toggle('active', b.dataset.v === H.view));
   $('#hw-explode-row').style.display = H.view === 'explode' ? '' : 'none';
-  $('#hw-t').value = H.t;
+  $('#hw-t').value = H.t; $('#hw-rot').value = H.rot;
   if (!d) { $('#hw-svg').innerHTML = ''; $('#hw-panel').innerHTML = ''; return; }
   const e = recompute(d);
   const hasPlan = d.hw.kind === 'pc' || d.hw.kind === 'server';
@@ -449,14 +459,23 @@ function drawExplode(d, e) {
   sv('stop', { offset: '0', 'stop-color': 'var(--hw-bg1)' }, rg); sv('stop', { offset: '1', 'stop-color': 'var(--hw-bg2)' }, rg);
   const bgRect = sv('rect', { x: -2000, y: -2000, width: 4000, height: 4000, fill: 'url(#hwbg)' }, svg);
   const g = sv('g', {}, svg);
-  BB = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   const t = H.t;
   const parts = partsFor(d, e, t);
   const shadowRef = parts[0].b;
+  const rcx = shadowRef.x + shadowRef.w / 2, rcy = shadowRef.y + shadowRef.d / 2, ra = (H.rot || 0) * Math.PI / 180;
+  ROT = { c: Math.cos(ra), s: Math.sin(ra), cx: rcx, cy: rcy };
+  BB = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  /* Rahmen unabhängig von der Drehung: Kreis um alle Teile */
+  let rad = 0, zTop = 0;
+  parts.forEach(p => { const b = p.b; [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.d], [b.x + b.w, b.y + b.d]].forEach(([x, y]) => { rad = Math.max(rad, Math.hypot(x - rcx, y - rcy)); }); zTop = Math.max(zTop, b.z + b.h); });
+  { const r0 = ROT; ROT = { c: 1, s: 0, cx: 0, cy: 0 }; for (let i = 0; i < 36; i++) { const a = i * Math.PI / 18, x = rcx + Math.cos(a) * rad, y = rcy + Math.sin(a) * rad; P(x, y, 0); P(x, y, zTop); } ROT = r0; }
+  const fixedFirst = { tray: 0, board: 1 };
+  const order = parts.map((p, i) => ({ p, i, k: p.key in fixedFirst ? -1e9 + fixedFirst[p.key] : p.key === 'cover' ? 1e9 : dep(p.b.x + p.b.w / 2, p.b.y + p.b.d / 2, p.b.z + p.b.h / 2) }));
+  order.sort((a, b) => a.k - b.k || a.i - b.i);
   const c0 = P(shadowRef.x + shadowRef.w / 2, shadowRef.y + shadowRef.d / 2, 0);
   sv('ellipse', { cx: c0[0], cy: c0[1] + 10, rx: (shadowRef.w + shadowRef.d) * C * 0.5, ry: (shadowRef.w + shadowRef.d) * S0 * 0.42, fill: 'rgba(15,23,42,.14)' }, g);
   const anchors = [];
-  parts.forEach(p => { const pg = sv('g', { class: 'hw-part', 'data-key': p.key }, g); p.draw(pg, p.b); if (p.label) anchors.push({ p: P(p.b.x + p.b.w / 2, p.b.y + p.b.d / 2, p.b.z + p.b.h), label: p.label }); });
+  order.forEach(({ p }) => { const pg = sv('g', { class: 'hw-part', 'data-key': p.key }, g); p.draw(pg, p.b); if (p.label) anchors.push({ p: P(p.b.x + p.b.w / 2, p.b.y + p.b.d / 2, p.b.z + p.b.h), label: shortLabel(p, d), full: p.label }); });
   if (t > 0.35) {
     const sc = Math.max(1, (BB.x1 - BB.x0 + 40) / 400);
     const lx = BB.x1 + 40 * sc, op = Math.min(1, (t - 0.35) * 3);
@@ -467,14 +486,23 @@ function drawExplode(d, e) {
       y = Math.max(y + 24 * sc, a.p[1]);
       sv('polyline', { points: pts([a.p, [lx - 30 * sc, y], [lx - 6 * sc, y]]), fill: 'none', stroke: 'var(--hw-line)', 'stroke-width': sc }, lg);
       sv('circle', { cx: a.p[0], cy: a.p[1], r: 2.5 * sc, fill: 'var(--hw-line)' }, lg);
-      const tt = sv('text', { x: lx, y: y + 4 * sc, class: 'hw-label', style: `font-size:${(11 * sc).toFixed(1)}px;stroke-width:${3 * sc}px` }, lg); tt.textContent = a.label;
-      BB.x1 = Math.max(BB.x1, lx + a.label.length * 6.3 * sc); BB.y1 = Math.max(BB.y1, y + 10 * sc);
+      const tt = sv('text', { x: lx, y: y + 4 * sc, class: 'hw-label', style: `font-size:${(13 * sc).toFixed(1)}px;stroke-width:${3 * sc}px` }, lg); tt.textContent = a.label; sv('title', {}, tt).textContent = a.full;
+      BB.x1 = Math.max(BB.x1, lx + a.label.length * 7.6 * sc); BB.y1 = Math.max(BB.y1, y + 10 * sc);
     });
   }
   const pad = 30;
   H.vb = [BB.x0 - pad, BB.y0 - pad, BB.x1 - BB.x0 + pad * 2, BB.y1 - BB.y0 + pad * 2];
   svg.setAttribute('viewBox', H.vb.join(' '));
-  BB = null;
+  BB = null; ROT = { c: 1, s: 0, cx: 0, cy: 0 };
+}
+/* Kurze Namen für die Beschriftung in der Zeichnung (Details stehen rechts und im Tooltip) */
+const SHORT = { tray: 'Gehäuse', board: 'Mainboard', nvme: 'SSD', cpu: 'CPU', ram: 'RAM', pump: 'CPU-Kühler', cooler: 'CPU-Kühler', gpu: 'GPU', psu: 'Netzteil', drive: 'Laufwerke', fan: 'Lüfter', sfan: 'Lüfter', hs: 'Kühlkörper', sockinfo: 'Sockel 2 (leer)', raid: 'RAID-Controller', ocpcard: 'Netzwerkkarte', mem: 'RAM + Flash', ports: 'Ports' };
+function shortLabel(p, d) {
+  if (p.short) return p.short;
+  const k = p.key.replace(/\d+$/, '');
+  if (k === 'chip') return d.hw.kind === 'switch' ? 'ASIC' : 'Prozessor';
+  if (k === 'board' && d.hw.kind !== 'pc' && d.hw.kind !== 'server') return 'Platine';
+  return SHORT[k] || p.label.split(' · ')[0].split(' (')[0];
 }
 
 /* ======================= Vorder- und Rückseite mit Strom ======================= */
@@ -697,11 +725,19 @@ function bindZoom() {
     if (k2 === 1) { z.cx = z.cy = null; }
     applyZoom();
   }, { passive: false });
-  let drag = null;
-  svg.addEventListener('pointerdown', ev => { if (H.view === 'front' || H.z.k === 1 || ev.button !== 0) return; drag = { x: ev.clientX, y: ev.clientY, cx: H.z.cx ?? H.vb[0] + H.vb[2] / 2, cy: H.z.cy ?? H.vb[1] + H.vb[3] / 2, sc: svgPoint(ev).sc }; svg.classList.add('panning'); });
+  let drag = null, spin = null, spinRaf = null;
+  const redraw = () => { spinRaf = null; const d = H.sel && NET.byId(H.sel); if (!d || H.view !== 'explode') return; drawExplode(d, recompute(d)); applyZoom(); $('#hw-rot').value = H.rot; };
+  H.redraw = () => { if (!spinRaf) spinRaf = requestAnimationFrame(redraw); };
+  svg.addEventListener('pointerdown', ev => {
+    if (H.view !== 'explode' || ev.button !== 0 || (H.z.k !== 1 && !ev.shiftKey)) return;
+    spin = { x: ev.clientX, rot: H.rot }; svg.classList.add('rotating'); ev.preventDefault();
+  });
+  window.addEventListener('pointermove', ev => { if (!spin) return; let r = spin.rot + (ev.clientX - spin.x) * 0.5; r = ((r + 180) % 360 + 360) % 360 - 180; H.rot = Math.round(r); H.redraw(); });
+  window.addEventListener('pointerup', () => { if (spin) { spin = null; svg.classList.remove('rotating'); } });
+  svg.addEventListener('pointerdown', ev => { if (H.view === 'front' || H.z.k === 1 || ev.button !== 0 || ev.shiftKey) return; drag = { x: ev.clientX, y: ev.clientY, cx: H.z.cx ?? H.vb[0] + H.vb[2] / 2, cy: H.z.cy ?? H.vb[1] + H.vb[3] / 2, sc: svgPoint(ev).sc }; svg.classList.add('panning'); });
   window.addEventListener('pointermove', ev => { if (!drag) return; H.z.cx = drag.cx - (ev.clientX - drag.x) / drag.sc; H.z.cy = drag.cy - (ev.clientY - drag.y) / drag.sc; applyZoom(); });
   window.addEventListener('pointerup', () => { drag = null; svg.classList.remove('panning'); });
-  svg.addEventListener('dblclick', () => { if (H.view === 'front') return; H.z = { k: 1, cx: null, cy: null }; applyZoom(); });
+  svg.addEventListener('dblclick', () => { if (H.view === 'front') return; H.z = { k: 1, cx: null, cy: null }; if (H.view === 'explode' && H.rot) { H.rot = 0; H.redraw(); } else applyZoom(); });
 }
 
 /* ======================= Rechte Seite: Bauteile und Prüfungen ======================= */
@@ -791,6 +827,8 @@ function bind() {
   bindZoom();
   $$('#hw-viewtabs button').forEach(b => b.addEventListener('click', () => { H.view = b.dataset.v; H.z = { k: 1, cx: null, cy: null }; renderHW(); }));
   $('#hw-t').addEventListener('input', e => { H.t = +e.target.value; renderHW(); });
+  $('#hw-rot').addEventListener('input', e => { H.rot = +e.target.value; H.redraw(); });
+  $('#hw-rot0').addEventListener('click', () => { H.rot = 0; H.redraw(); });
   $('#hw-anim').addEventListener('click', () => {
     if (H.anim) cancelAnimationFrame(H.anim);
     const from = H.t, to = H.t > 0.5 ? 0 : 1, t0 = performance.now();
