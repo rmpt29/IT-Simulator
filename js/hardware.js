@@ -474,22 +474,7 @@ function drawExplode(d, e) {
   order.sort((a, b) => a.k - b.k || a.i - b.i);
   const c0 = P(shadowRef.x + shadowRef.w / 2, shadowRef.y + shadowRef.d / 2, 0);
   sv('ellipse', { cx: c0[0], cy: c0[1] + 10, rx: (shadowRef.w + shadowRef.d) * C * 0.5, ry: (shadowRef.w + shadowRef.d) * S0 * 0.42, fill: 'rgba(15,23,42,.14)' }, g);
-  const anchors = [];
-  order.forEach(({ p }) => { const pg = sv('g', { class: 'hw-part', 'data-key': p.key }, g); p.draw(pg, p.b); if (p.label) anchors.push({ p: P(p.b.x + p.b.w / 2, p.b.y + p.b.d / 2, p.b.z + p.b.h), label: shortLabel(p, d), full: p.label }); });
-  if (t > 0.35) {
-    const sc = Math.max(1, (BB.x1 - BB.x0 + 40) / 400);
-    const lx = BB.x1 + 40 * sc, op = Math.min(1, (t - 0.35) * 3);
-    anchors.sort((a, b) => a.p[1] - b.p[1]);
-    let y = Math.max(BB.y0, anchors[0]?.p[1] ?? 0) - 10 * sc;
-    const lg = sv('g', { opacity: op }, g);
-    anchors.forEach(a => {
-      y = Math.max(y + 24 * sc, a.p[1]);
-      sv('polyline', { points: pts([a.p, [lx - 30 * sc, y], [lx - 6 * sc, y]]), fill: 'none', stroke: 'var(--hw-line)', 'stroke-width': sc }, lg);
-      sv('circle', { cx: a.p[0], cy: a.p[1], r: 2.5 * sc, fill: 'var(--hw-line)' }, lg);
-      const tt = sv('text', { x: lx, y: y + 4 * sc, class: 'hw-label', style: `font-size:${(13 * sc).toFixed(1)}px;stroke-width:${3 * sc}px` }, lg); tt.textContent = a.label; sv('title', {}, tt).textContent = a.full;
-      BB.x1 = Math.max(BB.x1, lx + a.label.length * 7.6 * sc); BB.y1 = Math.max(BB.y1, y + 10 * sc);
-    });
-  }
+  order.forEach(({ p }) => { const pg = sv('g', { class: 'hw-part', 'data-key': p.key }, g); p.draw(pg, p.b); if (p.label) sv('title', {}, pg).textContent = `${shortLabel(p, d)}: ${p.label}`; });
   const pad = 30;
   H.vb = [BB.x0 - pad, BB.y0 - pad, BB.x1 - BB.x0 + pad * 2, BB.y1 - BB.y0 + pad * 2];
   svg.setAttribute('viewBox', H.vb.join(' '));
