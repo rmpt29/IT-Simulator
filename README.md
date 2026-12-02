@@ -69,6 +69,7 @@ Eigene Seite mit dem **Sicherheits-Szenario**: Angreifer im Internet, ein fremde
 - **Übungen**: 9 Blue-Team-Vorfälle (Stufe 1–5) und 2 Red-Team-Aufträge, funktional geprüft (der Angriff wird im Hintergrund wiederholt und muss scheitern)
 - **Red gegen Blue**: Runden-Duell mit Aktionspunkten und Punktestand
 - **Vorfallbericht** nach NIST SP 800-61 mit DSGVO-Meldepflicht (Art. 33/34), Export als HTML
+- **ISMS & Grundschutz:** BSI IT-Grundschutz (Strukturanalyse, Schutzbedarfsfeststellung mit Musterlösung und Maximumprinzip, Modellierung, IT-Grundschutz-Check mit automatischer Prüfung der technischen Anforderungen, Risikoanalyse nach BSI-Standard 200-3) und ISO/IEC 27001 (PDCA, Kapitel 4–10, Erklärung zur Anwendbarkeit mit Controls aus Anhang A); Export als Sicherheitskonzept (HTML). Die Anforderungen sind gekürzt und vereinfacht – maßgeblich ist das IT-Grundschutz-Kompendium des BSI.
 - **Wissen**: Schutzziele, Kill Chain, ATT&CK, IDS/IPS, SIEM/SOC, EDR, Härtung, Incident Response, Recht
 
 ### Firewall (angelehnt an pfSense)
@@ -87,10 +88,10 @@ Eigene Seite mit dem **Sicherheits-Szenario**: Angreifer im Internet, ein fremde
 |---|---|
 | **Start** | Intranet der Klinik mit Systemstatus aus dem Labor |
 | **Netzwerk-Labor** | Der Simulator |
-| **Lernpfade** | 33 geführte Lektionen (10 zur Firewall, 10 zur IT-Sicherheit) mit automatisch geprüften Übungen und Projekten |
+| **Lernpfade** | 35 geführte Lektionen (10 zur Firewall, 12 zur IT-Sicherheit) mit automatisch geprüften Übungen und Projekten |
 | **Fehlersuche** | 23 Störungstickets in fünf Schwierigkeitsstufen (15 Netzwerk/Server, 8 Firewall). Geprüft wird die Funktion, nicht ein bestimmter Lösungsweg |
 | **Hardware** | Werkstatt mit Explosionszeichnung, Bauteiltausch, Strom und LEDs |
-| **IT-Sicherheit** | Red Team und Blue Team: Angriffe, SIEM, IDS/IPS, Abwehr, Übungen, Duell, Vorfallbericht |
+| **IT-Sicherheit** | Red Team und Blue Team: Angriffe, SIEM, IDS/IPS, Abwehr, Übungen, Duell, Vorfallbericht, ISMS nach BSI IT-Grundschutz und ISO 27001 |
 | **Wochenaufgabe** | Einen frisch installierten Windows Server Tag für Tag einrichten. 34 Erfolgskontrollen werden automatisch abgehakt |
 | **Server & Dienste** | Server und IP-Adressplan aus dem Labor sowie die Soll-Konfiguration des Szenarios |
 | **Hilfe** | Bedienung, Befehle, Farben der Pakete |
@@ -115,7 +116,8 @@ js/app.js         Oberfläche: Labor, Simulation, Konsole, Browser, Lernpfade, T
 js/desktop.js     Server-Verwaltung und Firewall-Weboberfläche
 js/hardware.js    Hardware-Werkstatt: Explosionszeichnung, Bauteile, Strom und LEDs
 js/sec-engine.js  IT-Sicherheit (Engine): Angriffe, IDS/IPS, SIEM, Abwehr, Schwachstellenscan
-js/security.js    IT-Sicherheit (Oberfläche): Red Team, SIEM, IDS, Übungen, Duell, Vorfallbericht
+js/isms.js        ISMS-Logik: Schutzbedarf, Grundschutz-Check, Risikoanalyse (BSI 200-3), ISO 27001
+js/security.js    IT-Sicherheit (Oberfläche): Red Team, SIEM, IDS, Übungen, Duell, Vorfallbericht, ISMS
 ```
 
 Reines HTML, CSS und JavaScript ohne Frameworks und ohne Build-Schritt. Die Engine (`js/net.js`) hängt nicht vom Browser ab und lässt sich auch mit einer JavaScript-Laufzeit wie `gjs` oder Node testen.

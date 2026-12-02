@@ -561,6 +561,7 @@ const BLUE = {
   restore(b) {
     let n = 0;
     Object.entries(b.snap).forEach(([id, map]) => { const d = N.byId(id); if (!d) return; d.folders.forEach(f => { if (map[f.id]) { if (JSON.stringify(f.files) !== JSON.stringify(map[f.id])) n++; f.files = [...map[f.id]]; } }); });
+    st().restoreTest = st().clock;
     log(siemDev() || dcDev(), { eid: 'BACKUP', msg: `Wiederherstellung aus „${b.label}“: ${n} Ordner zurückgesetzt` });
     return n;
   },
@@ -604,6 +605,8 @@ const BLUE = {
 };
 
 /* ======================= Schwachstellenscan ======================= */
+const egressOpen = fw => !!fw.fw.rules.find(r => r.iface === 1 && !r.disabled && r.action === 'pass' && r.proto === 'any' && r.src?.type === 'ifnet' && (!r.dst || r.dst.type === 'any'));
+const segOpen = fw => fw.fw.rules.filter((r, i) => r.iface >= 2 && !r.disabled && r.action === 'pass' && r.proto === 'any' && (!r.dst || r.dst.type === 'any') && r.src?.type === 'ifnet' && !fw.fw.rules.slice(0, i).some(b => b.iface === r.iface && !b.disabled && b.action !== 'pass' && b.dst?.type === 'ifnet' && b.dst.iface === 1));
 function vulnScan(simOut) {
   const out = [], add = (sev, host, title, fix, tab) => out.push({ sev, host, title, fix, tab });
   const dir = dirOf(), dc = dcDev();
@@ -613,9 +616,8 @@ function vulnScan(simOut) {
     else if (!ids.ifaces.slice(1).some(Boolean)) add('mittel', fw.name, 'IDS überwacht nur WAN – Angriffe von innen (Gäste, infizierte PCs) sieht es nicht', 'Auch LAN/HAUSB/DMZ überwachen.', 'ids');
     if (ids.on && ids.mode !== 'ips') add('niedrig', fw.name, 'IDS nur im Meldemodus – nichts wird blockiert', 'Für kritische Signaturen IPS-Modus mit „drop“.', 'ids');
     if (!fw.fw.syslog) add('mittel', fw.name, 'Firewall sendet keine Protokolle an das SIEM', 'Syslog an das SIEM aktivieren.', 'ids');
-    const lanAny = fw.fw.rules.find(r => r.iface === 1 && !r.disabled && r.action === 'pass' && r.proto === 'any' && r.src?.type === 'ifnet' && (!r.dst || r.dst.type === 'any'));
-    if (lanAny) add('hoch', fw.name, 'Kein Egress-Filter: Das LAN darf beliebig ins Internet (C2-Verbindungen, DNS-Tunnel)', 'Ausgehend nur nötige Dienste erlauben, DNS nur vom DC.', 'netz');
-    fw.fw.rules.filter((r, i) => r.iface >= 2 && !r.disabled && r.action === 'pass' && r.proto === 'any' && (!r.dst || r.dst.type === 'any') && r.src?.type === 'ifnet' && !fw.fw.rules.slice(0, i).some(b => b.iface === r.iface && !b.disabled && b.action !== 'pass' && b.dst?.type === 'ifnet' && b.dst.iface === 1)).forEach(r => add('mittel', fw.name, `Segment ${N.fwIfName(fw, r.iface)} darf überallhin („${r.descr}“) – keine Trennung vom LAN`, 'Nur nötige Ziele freigeben (z. B. Alias SERVER_LAN), Rest sperren.', 'netz'));
+    if (egressOpen(fw)) add('hoch', fw.name, 'Kein Egress-Filter: Das LAN darf beliebig ins Internet (C2-Verbindungen, DNS-Tunnel)', 'Ausgehend nur nötige Dienste erlauben, DNS nur vom DC.', 'netz');
+    segOpen(fw).forEach(r => add('mittel', fw.name, `Segment ${N.fwIfName(fw, r.iface)} darf überallhin („${r.descr}“) – keine Trennung vom LAN`, 'Nur nötige Ziele freigeben (z. B. Alias SERVER_LAN), Rest sperren.', 'netz'));
   });
   if (!siemDev()) add('hoch', '–', 'Kein SIEM – Protokolle werden nirgends zentral ausgewertet', 'SIEM-Rolle auf einem Server installieren.', 'siem');
   const noEdr = [], noAgent = [];
@@ -704,6 +706,6 @@ function presetSec() {
 N.PRESETS.sicherheit = presetSec;
 
 return { st, fresh, hms, tick, hostSec, idsOf, siemDev, attackers, firewalls, dcDev, dirOf, log, after, correlate, harvestFw, parseRule, inspect,
-  BLUE, vulnScan, isClinic, hardening, OBJECTIVES, isMitm, lockoutThreshold, macroBlocked, WORDLIST, RED_HELP, DEFAULT_IDS, DEFAULT_RULES, SEV_RANK, userOfHost, loot, presetSec };
+  BLUE, vulnScan, isClinic, egressOpen, segOpen, hardening, OBJECTIVES, isMitm, lockoutThreshold, macroBlocked, WORDLIST, RED_HELP, DEFAULT_IDS, DEFAULT_RULES, SEV_RANK, userOfHost, loot, presetSec };
 })();
 if (typeof window !== 'undefined') window.SEC = SEC;

@@ -1,5 +1,5 @@
 'use strict';
-/* Klinik am Seepark – IT-Sicherheit: Oberfläche (Red Team, SIEM, IDS/IPS, Endpunkte, Netz, Schwachstellen, Übungen, Red gegen Blue, Vorfallbericht) */
+/* Klinik am Seepark – IT-Sicherheit: Oberfläche (Red Team, SIEM, IDS/IPS, Endpunkte, Netz, Schwachstellen, Übungen, Red gegen Blue, Vorfallbericht, ISMS nach BSI IT-Grundschutz und ISO 27001) */
 (() => {
 const X = window.SEEPARK;
 const { el, toast } = X;
@@ -38,7 +38,9 @@ const bbtn = (label, fn, o = {}) => el('button', { class: o.primary ? 'primary' 
 
 function loadScenario(setup) {
   try { localStorage.setItem('seepark-labor-backup-v2', N.serialize()); } catch { /* egal */ }
+  const keep = N.state().sec?.isms; // Schutzbedarf, Check und Risiken bleiben beim Neuladen erhalten
   N.PRESETS.sicherheit();
+  if (keep) st().isms = keep;
   if (setup) setup();
   U.term = []; U.alert = null; U.scan = null;
   X.ui.consoles = {}; X.ui.sel = null; X.ui.fitted = false;
@@ -58,7 +60,7 @@ function runInLab(dev, cmd) {
 }
 
 /* ======================= Kopf und Reiter ======================= */
-const TABS = [['lage', 'Lagebild'], ['red', 'Red Team'], ['siem', 'SIEM'], ['ids', 'IDS/IPS'], ['endpunkte', 'Endpunkte & Konten'], ['netz', 'Netz & Domäne'], ['scan', 'Schwachstellen'], ['uebungen', 'Übungen'], ['rvb', 'Red gegen Blue'], ['bericht', 'Vorfallbericht'], ['wissen', 'Wissen']];
+const TABS = [['lage', 'Lagebild'], ['red', 'Red Team'], ['siem', 'SIEM'], ['ids', 'IDS/IPS'], ['endpunkte', 'Endpunkte & Konten'], ['netz', 'Netz & Domäne'], ['scan', 'Schwachstellen'], ['uebungen', 'Übungen'], ['rvb', 'Red gegen Blue'], ['bericht', 'Vorfallbericht'], ['isms', 'ISMS & Grundschutz'], ['wissen', 'Wissen']];
 function renderSec() {
   const root = $('#sec-root'); if (!root || $('#page-sicherheit').hidden) return;
   root.innerHTML = '';
@@ -91,7 +93,7 @@ function renderSec() {
   root.append(tabs);
   const body = el('div', { class: 'sec-body' });
   root.append(body);
-  const f = { lage, red, siem, ids, endpunkte, netz, scan, uebungen, rvb, bericht, wissen }[U.tab] || lage;
+  const f = { lage, red, siem, ids, endpunkte, netz, scan, uebungen, rvb, bericht, isms, wissen }[U.tab] || lage;
   body.append(f());
 }
 
@@ -555,6 +557,148 @@ function exportReport() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = 'Vorfallbericht-Seepark.html'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+/* ======================= ISMS: BSI IT-Grundschutz und ISO 27001 ======================= */
+const GS_CLS = { ja: 'ok', teilweise: 'mid', nein: 'high', entbehrlich: 'low', '': 'low' };
+const gsBadge = s => el('span', { class: 'sev ' + (GS_CLS[s || ''] || 'low') }, s || 'offen');
+const LV_CLS = { normal: 'lv-n', hoch: 'lv-h', 'sehr hoch': 'lv-s' };
+const KAT_CLS = ['ok', 'mid', 'high', 'crit'];
+const ISMS_SUB = [['ueberblick', 'Überblick'], ['schutz', '1 · Schutzbedarf'], ['check', '2 · Grundschutz-Check'], ['risiko', '3 · Risikoanalyse'], ['iso', 'ISO 27001']];
+function isms() {
+  U.ismsTab = U.ismsTab || 'ueberblick';
+  return el('div', {}, el('div', { class: 'subtabs' }, el('span', { class: 'muted small' }, 'Informationssicherheits-Managementsystem:'), ISMS_SUB.map(([k, t]) => el('button', { class: U.ismsTab === k ? 'active' : '', onclick: () => { U.ismsTab = k; renderSec(); } }, t)), el('span', { style: 'flex:1' }), el('button', { onclick: exportKonzept }, 'Sicherheitskonzept als HTML')),
+    ({ ueberblick: ismsOverview, schutz: ismsSchutz, check: ismsCheck, risiko: ismsRisk, iso: ismsIso }[U.ismsTab] || ismsOverview)());
+}
+const wide = c => { c.classList.add('span2'); return c; };
+const goSub = k => { U.ismsTab = k; renderSec(); };
+function ismsOverview() {
+  const qb = ISMS.quote(['B']), qs = ISMS.quote(['B', 'S']);
+  const ul = items => el('ul', { class: 'small' }, items.map(x => el('li', {}, ...(Array.isArray(x) ? [el('b', {}, x[0] + ': '), x[1]] : [x]))));
+  const step = (n, t, d, k) => el('li', {}, el('b', {}, t), ' – ', d, k ? [' ', el('button', { class: 'linkbtn', onclick: () => goSub(k) }, '→ öffnen')] : null);
+  return el('div', { class: 'sec-grid' },
+    card('Stand der Klinik am Seepark',
+      el('div', { class: 'gauge' }, el('i', { style: `width:${qb.pct}%`, class: qb.pct > 85 ? 'ok' : qb.pct > 50 ? 'mid' : 'bad' }), el('span', {}, `Basis-Absicherung ${qb.pct} %`)),
+      el('div', { class: 'gauge' }, el('i', { style: `width:${qs.pct}%`, class: qs.pct > 85 ? 'ok' : qs.pct > 50 ? 'mid' : 'bad' }), el('span', {}, `Standard-Absicherung ${qs.pct} %`)),
+      p(`${qb.ja} von ${qb.n} Basis-Anforderungen erfüllt, ${ISMS.quote().offen} organisatorische Anforderungen noch nicht bewertet. Technische Anforderungen prüft der Simulator selbst – wer härtet, sieht die Werte steigen.`),
+      el('button', { class: 'primary', onclick: () => goSub('check') }, 'Zum Grundschutz-Check')),
+    card('Vorgehen nach IT-Grundschutz (BSI-Standard 200-2)', el('ol', { class: 'small' },
+      step(1, 'Geltungsbereich festlegen', 'hier: die gesamte Klinik am Seepark mit Haus A, Haus B und DMZ'),
+      step(2, 'Strukturanalyse', 'Geschäftsprozesse, Anwendungen, IT-Systeme, Räume und Netze erfassen', 'schutz'),
+      step(3, 'Schutzbedarfsfeststellung', 'für Vertraulichkeit, Integrität und Verfügbarkeit: normal, hoch oder sehr hoch', 'schutz'),
+      step(4, 'Modellierung', 'jedem Zielobjekt die passenden Bausteine aus dem IT-Grundschutz-Kompendium zuordnen', 'check'),
+      step(5, 'IT-Grundschutz-Check', 'Soll-Ist-Vergleich: Welche Anforderungen sind erfüllt (ja, teilweise, nein, entbehrlich)?', 'check'),
+      step(6, 'Risikoanalyse (BSI-Standard 200-3)', 'für Objekte mit hohem oder sehr hohem Schutzbedarf', 'risiko'),
+      step(7, 'Umsetzung', 'fehlende Maßnahmen planen, umsetzen, prüfen – und wieder von vorn (PDCA)'))),
+    card('BSI-Standards und Kompendium', ul([['200-1', 'Managementsysteme für Informationssicherheit (ISMS) – kompatibel zu ISO 27001'], ['200-2', 'IT-Grundschutz-Methodik: Basis-, Standard- und Kern-Absicherung'], ['200-3', 'Risikoanalyse auf der Basis von IT-Grundschutz'], ['200-4', 'Business Continuity Management (Notfallmanagement)'], ['Kompendium', 'Bausteine mit Gefährdungen und Anforderungen, z. B. OPS.1.1.4 „Schutz vor Schadprogrammen“. Es erscheint jährlich als neue Edition.']]),
+      el('h4', {}, 'Schichten der Bausteine'), el('div', { class: 'gs-layers' }, ISMS.SCHICHTEN.map(([k, t]) => el('span', { class: 'chip-k' }, el('b', {}, k), ' ', t)))),
+    card('Absicherungsarten', ul([['Basis-Absicherung', 'Einstieg: nur die Basis-Anforderungen (B) für alles – schnell ein Grundniveau erreichen.'], ['Kern-Absicherung', 'zuerst die „Kronjuwelen“ besonders gut schützen, hier z. B. KIS und Domänencontroller.'], ['Standard-Absicherung', 'Ziel des Grundschutzes: Basis- und Standard-Anforderungen (B + S) für alle Zielobjekte, dazu Anforderungen bei erhöhtem Schutzbedarf (H) und eine Risikoanalyse, wo nötig.']]),
+      p('Kennzeichnung im Simulator: B = Basis, S = Standard, H = erhöhter Schutzbedarf. Die Anforderungen sind gekürzt; die Originaltexte stehen im IT-Grundschutz-Kompendium des BSI.', 'small muted')),
+    card('Krankenhäuser: Was gilt?', ul([['§ 391 SGB V (früher § 75c)', 'Alle Krankenhäuser müssen IT-Sicherheit nach dem Stand der Technik umsetzen und regelmäßig nachweisen.'], ['B3S Medizinische Versorgung', 'branchenspezifischer Sicherheitsstandard der Deutschen Krankenhausgesellschaft, vom BSI als geeignet festgestellt – nutzt die Grundschutz-Logik.'], ['KRITIS / NIS-2 (BSI-Gesetz)', 'größere Kliniken sind kritische Infrastruktur bzw. „besonders wichtige Einrichtungen“: Meldepflicht an das BSI, Nachweise, Haftung der Leitung.'], ['DSGVO', 'Gesundheitsdaten (Art. 9) brauchen besonders wirksame technische und organisatorische Maßnahmen (Art. 32).']])),
+    card('IT-Grundschutz und ISO 27001 – wie hängt das zusammen?', tbl(['', 'BSI IT-Grundschutz', 'ISO/IEC 27001'], [
+      ['Herkunft', 'deutsche Behörde (BSI)', 'internationale Norm (ISO/IEC)'],
+      ['Ansatz', 'konkrete Bausteine und Anforderungen – „Was genau ist zu tun?“', 'Managementsystem und Risikobeurteilung – „Wie organisiere ich Sicherheit?“'],
+      ['Maßnahmen', 'über 100 Bausteine mit vielen Einzelanforderungen', '93 Maßnahmen (Controls) in Anhang A, Details in ISO 27002'],
+      ['Aufwand', 'hoch, aber viel vorgedacht', 'flexibel, eigene Risikoanalyse nötig'],
+      ['Zertifikat', 'ISO 27001 auf der Basis von IT-Grundschutz (vom BSI)', 'ISO 27001 (akkreditierte Zertifizierungsstelle)'],
+    ].map(r => el('tr', {}, r.map((c, i) => el(i ? 'td' : 'th', {}, c))))), el('button', { class: 'linkbtn', onclick: () => goSub('iso') }, '→ ISO 27001 im Simulator')));
+}
+function ismsSchutz() {
+  const sb = ISMS.st().schutz, chk = U.ismsChk;
+  const res = ISMS.schutzCheck(), right = res.filter(r => r.ok).length, set = res.filter(r => r.set).length;
+  const cell = (a, z) => {
+    const v = sb[a.id + z], r = a.ref[z], good = v && r.ok.includes(v);
+    return el('td', { class: 'sb-cell ' + (LV_CLS[v] || '') }, sel([['', '–'], ...ISMS.LV.map(l => [l, l])], v || '', nv => { if (nv) sb[a.id + z] = nv; else delete sb[a.id + z]; X.changed(false); renderSec(); }),
+      chk && v ? el('div', { class: 'small ' + (good ? 'ok-t' : 'bad-t') }, good ? '✓ ' : `✗ Muster: ${r.ok.join(' oder ')} – `, r.why) : null);
+  };
+  return el('div', { class: 'sec-grid' },
+    card('Schutzbedarfskategorien', tbl(['Kategorie', 'Bedeutung'], ISMS.LV.map(l => el('tr', {}, el('td', {}, el('span', { class: 'lvb ' + LV_CLS[l] }, l)), el('td', {}, ISMS.LV_TXT[l])))),
+      p('Für jede Anwendung fragt man: Was passiert, wenn die Daten bekannt werden (Vertraulichkeit), falsch sind (Integrität) oder nicht verfügbar sind (Verfügbarkeit)? Denk an Gesundheit der Patienten, Gesetze (DSGVO), Ruf, Geld und Arbeitsabläufe.')),
+    card('Ergebnis', el('div', { class: 'kpis' }, [['bewertet', `${set}/${res.length}`], ['passend zur Musterlösung', chk ? `${right}/${res.length}` : '?']].map(([t, v]) => el('div', { class: 'kpi' }, el('b', {}, v), el('span', {}, t)))),
+      el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin-top:8px' }, el('button', { class: 'primary', onclick: () => { U.ismsChk = !U.ismsChk; renderSec(); } }, chk ? 'Musterlösung ausblenden' : 'Mit Musterlösung vergleichen'), el('button', { onclick: () => { if (confirm('Alle Einstufungen löschen?')) { ISMS.st().schutz = {}; refresh(); } } }, 'Zurücksetzen')),
+      p('Es gibt oft mehr als eine vertretbare Antwort – entscheidend ist die Begründung. Die Musterlösung akzeptiert deshalb teilweise zwei Stufen.', 'small muted')),
+    wide(card('Schritt 1: Anwendungen der Klinik einstufen', tbl(['Anwendung', 'Läuft auf', 'Vertraulichkeit', 'Integrität', 'Verfügbarkeit'], ISMS.APPS.map(a => el('tr', {}, el('td', {}, el('b', {}, a.id), ' ', a.name), el('td', { class: 'small' }, a.sys.join(', ')), ISMS.ZIELE.map(([z]) => cell(a, z)))), { cls: 'sb-table' }))),
+    wide(card('Schritt 2: Schutzbedarf der IT-Systeme (Maximumprinzip)', p('Ein IT-System erbt den höchsten Schutzbedarf der Anwendungen, die darauf laufen oder darüber kommunizieren. Ausnahmen: Kumulationseffekt (viele kleine Schäden ergeben einen großen → höher) und Verteilungseffekt (Anwendung ist auf mehrere Systeme verteilt → niedriger).'),
+      tbl(['Zielobjekt', 'Was', 'Vertraulichkeit', 'Integrität', 'Verfügbarkeit', 'Bausteine (Modellierung)'], ISMS.SYSTEMS.map(s => { const h = ISMS.inherit(s); return el('tr', {}, el('td', {}, el('b', {}, s.name)), el('td', { class: 'small' }, s.what, s.note ? el('div', { class: 'muted small' }, s.note) : null), ISMS.ZIELE.map(([z]) => el('td', {}, h[z].lv ? [el('span', { class: 'lvb ' + LV_CLS[h[z].lv] }, h[z].lv), el('span', { class: 'muted small' }, ' von ' + h[z].from.join(', '))] : el('span', { class: 'muted small' }, '–'))), el('td', { class: 'small' }, s.bs.join(', '))); })))));
+}
+function ismsCheck() {
+  const f = U.gsFilter || 'BS', chk = ISMS.st().check;
+  const qb = ISMS.quote(['B']), qs = ISMS.quote(['B', 'S']), qa = ISMS.quote();
+  const head = card('IT-Grundschutz-Check: Soll-Ist-Vergleich',
+    el('div', { class: 'kpis' }, [['Basis (B)', qb], ['Standard (B+S)', qs], ['mit erhöhtem Schutzbedarf (B+S+H)', qa]].map(([t, q]) => el('div', { class: 'kpi' }, el('b', {}, q.pct + ' %'), el('span', {}, `${t} · ${q.ja}/${q.n} erfüllt`)))),
+    p('Grün umrandete Anforderungen prüft der Simulator automatisch am echten Zustand des Netzes. Organisatorische Anforderungen (Leitung, Schulung, Notfallhandbuch …) bewertest du selbst – mit Begründung. „Teilweise“ zählt halb, „entbehrlich“ zählt nicht mit.'),
+    el('div', { class: 'subtabs' }, el('span', { class: 'muted small' }, 'Anzeigen:'), [['B', 'nur Basis'], ['BS', 'Basis + Standard'], ['BSH', 'alle'], ['offen', 'nur nicht erfüllte']].map(([k, t]) => el('button', { class: f === k ? 'active' : '', onclick: () => { U.gsFilter = k; renderSec(); } }, t))));
+  head.classList.add('span2');
+  const cards = ISMS.BAUSTEINE.map(b => {
+    const rows = b.req.filter(r => f === 'offen' ? ISMS.reqStatus(r).st !== 'ja' && ISMS.reqStatus(r).st !== 'entbehrlich' : f.includes(r.lv)).map(r => {
+      const s = ISMS.reqStatus(r);
+      const c = chk[r.k] || {};
+      return el('div', { class: 'gs-req' + (s.auto ? ' auto' : '') },
+        el('div', { class: 'gs-head' }, el('span', { class: 'gs-lv' }, r.lv), el('span', { style: 'flex:1' }, r.t), gsBadge(s.st)),
+        s.auto ? el('div', { class: 'small muted' }, '🔎 automatisch geprüft', s.info ? ': ' + s.info : '', r.tab && s.st !== 'ja' ? [' ', el('button', { class: 'linkbtn', onclick: () => { U.tab = r.tab; renderSec(); } }, '→ beheben')] : null)
+          : el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, sel([['', '– bewerten –'], ...ISMS.STATUS.map(x => [x, x])], c.st || '', v => { chk[r.k] = { ...c, st: v }; X.changed(false); renderSec(); }), el('input', { value: c.why || '', placeholder: 'Begründung / Nachweis (z. B. „Leitlinie vom 01.09., Intranet“)', style: 'flex:1;min-width:180px', onchange: e => { chk[r.k] = { ...(chk[r.k] || {}), why: e.target.value }; X.changed(false); } })));
+    });
+    if (!rows.length) return null;
+    return card(null, el('h3', {}, el('code', {}, b.id), ' ', b.name), el('div', { class: 'small muted' }, 'Zielobjekt: ' + b.obj), ...rows);
+  }).filter(Boolean);
+  return el('div', { class: 'sec-grid' }, head, ...(cards.length ? cards : [card('Alles erfüllt', p('In dieser Ansicht ist nichts mehr offen. 👍'))]));
+}
+function ismsRisk() {
+  const R = ISMS.st().risk;
+  const setR = (g, k, v) => { R[g.g] = { ...(R[g.g] || {}), [k]: v }; X.changed(false); renderSec(); };
+  const list = ISMS.GEF.map(g => ({ g, r: ISMS.riskOf(g) }));
+  const grid = el('div', { class: 'rmx' }, el('div', { class: 'rmx-y' }, 'Schadenshöhe ↑'),
+    el('div', { class: 'rmx-g' }, [3, 2, 1, 0].flatMap(d => [el('div', { class: 'rmx-l' }, ISMS.SCHADEN[d]), ...[0, 1, 2, 3].map(f => el('div', { class: 'rmx-c ' + KAT_CLS[ISMS.MATRIX[d][f]] }, list.filter(x => x.r.d === d && x.r.f === f).map(x => el('span', { title: x.g.name }, x.g.g.replace('G ', '')))))]), el('div', {}), ...ISMS.HAEUF.map(h => el('div', { class: 'rmx-l x' }, h))),
+    el('div', { class: 'rmx-x' }, 'Eintrittshäufigkeit →'));
+  const warn = list.filter(x => x.r.kat >= 2 && (!x.r.opt || x.r.opt === 'akzeptieren'));
+  const c1 = card('Risikoanalyse nach BSI-Standard 200-3',
+    p('Für Zielobjekte mit hohem oder sehr hohem Schutzbedarf reicht der Grundschutz-Check nicht. Man betrachtet die elementaren Gefährdungen (G 0.1 bis G 0.47), schätzt Häufigkeit und Schadenshöhe und entscheidet, wie mit dem Risiko umgegangen wird.'),
+    p('Die Spalte „Vorschlag“ berechnet der Simulator aus dem aktuellen Zustand: Je mehr Anforderungen erfüllt sind, desto seltener wird die Gefährdung. Du kannst die Einschätzung überschreiben.', 'small muted'),
+    tbl(['Gefährdung', 'Zielobjekt', 'Häufigkeit', 'Schadenshöhe', 'Risiko', 'Behandlung'], list.map(({ g, r }) => el('tr', {},
+      el('td', {}, el('b', {}, g.g), ' ', g.name, el('div', { class: 'muted small' }, 'senkt das Risiko: ', g.why)),
+      el('td', { class: 'small' }, g.obj),
+      el('td', {}, sel(ISMS.HAEUF.map((h, i) => [i, h]), r.f, v => setR(g, 'f', +v)), el('div', { class: 'small ' + (r.f === r.fSug ? 'muted' : 'bad-t') }, 'Vorschlag: ' + ISMS.HAEUF[r.fSug])),
+      el('td', {}, sel(ISMS.SCHADEN.map((h, i) => [i, h]), r.d, v => setR(g, 'd', +v)), el('div', { class: 'small ' + (r.d === r.dSug ? 'muted' : 'bad-t') }, 'Vorschlag: ' + ISMS.SCHADEN[r.dSug])),
+      el('td', {}, el('span', { class: 'sev ' + KAT_CLS[r.kat] }, ISMS.KAT[r.kat])),
+      el('td', {}, sel(ISMS.OPTIONEN, r.opt, v => setR(g, 'opt', v)), el('input', { value: r.note, placeholder: 'Maßnahme / Begründung', style: 'width:100%;margin-top:4px', onchange: e => { R[g.g] = { ...(R[g.g] || {}), note: e.target.value }; X.changed(false); } }))))),
+    el('div', { class: 'row', style: 'gap:8px;margin-top:8px' }, el('button', { onclick: () => { Object.values(R).forEach(x => { delete x.f; delete x.d; }); refresh(); } }, 'Alle Einschätzungen auf Vorschlag zurücksetzen')),
+    warn.length ? el('div', { class: 'note' }, p(`${warn.length} hohe oder sehr hohe Risiken sind noch nicht behandelt oder nur „akzeptiert“: ${warn.map(x => x.g.g).join(', ')}. Hohe Risiken akzeptiert nur die Leitung – schriftlich und mit Begründung. Besser: Maßnahmen umsetzen (Grundschutz-Check) und neu bewerten.`)) : null);
+  c1.classList.add('span2');
+  return el('div', { class: 'sec-grid' }, c1,
+    card('Risikomatrix (Beispiel aus BSI-Standard 200-3)', grid, p('Jede Organisation legt ihre eigene Matrix fest. Diese hier ist an das Beispiel im BSI-Standard angelehnt.', 'small muted')),
+    card('Risikobehandlung', el('ul', { class: 'small' }, el('li', {}, el('b', {}, 'Vermeiden: '), 'die riskante Tätigkeit lassen (z. B. keine Patientendaten auf der Webseite).'), el('li', {}, el('b', {}, 'Reduzieren: '), 'zusätzliche Maßnahmen (EDR, MFA, Segmentierung) – der häufigste Weg.'), el('li', {}, el('b', {}, 'Übertragen: '), 'Cyber-Versicherung oder Dienstleister (z. B. externes SOC). Die Verantwortung bleibt bei der Klinik!'), el('li', {}, el('b', {}, 'Akzeptieren: '), 'bewusst tragen – nur bei geringen Risiken oder durch Entscheidung der Leitung.'))));
+}
+function ismsIso() {
+  const soa = ISMS.st().soa;
+  const counts = ISMS.CONTROLS.map(c => (soa[c.a]?.use === 'nein' ? 'entbehrlich' : ISMS.controlStatus(c)));
+  const pct = Math.round(counts.filter(s => s !== 'entbehrlich').reduce((m, s) => m + (s === 'ja' ? 1 : s === 'teilweise' ? 0.5 : 0), 0) / Math.max(1, counts.filter(s => s !== 'entbehrlich').length) * 100);
+  const c = card('Erklärung zur Anwendbarkeit (Statement of Applicability, SoA) – Auszug',
+    p('Die SoA ist Pflicht für jedes ISO-27001-Zertifikat: Für alle 93 Maßnahmen aus Anhang A steht dort, ob sie angewendet werden, warum (oder warum nicht) und wie weit sie umgesetzt sind. Hier ein Auszug mit Bezug zum IT-Grundschutz – der Umsetzungsstand kommt direkt aus deinem Grundschutz-Check.'),
+    el('div', { class: 'gauge' }, el('i', { style: `width:${pct}%`, class: pct > 85 ? 'ok' : pct > 50 ? 'mid' : 'bad' }), el('span', {}, `Umsetzung der ausgewählten Controls ${pct} %`)),
+    tbl(['Anhang A', 'Maßnahme', 'Anwendbar', 'Begründung', 'Umsetzung', 'Grundschutz-Bezug'], ISMS.CONTROLS.map((x, i) => { const s = soa[x.a] || {}; return el('tr', { class: s.use === 'nein' ? 'off' : '' }, el('td', {}, el('code', {}, x.a)), el('td', {}, x.t), el('td', {}, sel([['ja', 'ja'], ['nein', 'nein']], s.use || 'ja', v => { soa[x.a] = { ...s, use: v }; X.changed(false); renderSec(); })), el('td', {}, el('input', { value: s.why || '', placeholder: s.use === 'nein' ? 'Warum nicht anwendbar?' : 'Begründung, z. B. Risiko G 0.39', style: 'width:100%;min-width:140px', onchange: e => { soa[x.a] = { ...(soa[x.a] || {}), why: e.target.value }; X.changed(false); } })), el('td', {}, gsBadge(counts[i])), el('td', { class: 'small' }, [...new Set(x.gs.map(k => k.replace(/\.[a-z]$/, '')))].join(', '))); })));
+  c.classList.add('span2');
+  return el('div', { class: 'sec-grid' },
+    card('ISO/IEC 27001 in Kürze', p('Die internationale Norm beschreibt, wie eine Organisation ein Informationssicherheits-Managementsystem (ISMS) aufbaut, betreibt und ständig verbessert. Sie sagt weniger, welche Technik man einsetzen muss, sondern wie man Risiken systematisch steuert.'),
+      el('div', { class: 'pdca' }, [['Plan', 'Risiken beurteilen, Ziele und Maßnahmen planen'], ['Do', 'Maßnahmen umsetzen, schulen'], ['Check', 'überwachen, interne Audits, Kennzahlen'], ['Act', 'Abweichungen korrigieren, verbessern']].map(([a, b]) => el('div', {}, el('b', {}, a), el('span', {}, b)))),
+      p('Zertifizierung: Eine akkreditierte Stelle prüft in einem Audit. Das Zertifikat gilt drei Jahre, dazwischen gibt es jährliche Überwachungsaudits. Das BSI vergibt zusätzlich „ISO 27001 auf der Basis von IT-Grundschutz“.', 'small')),
+    card('Aufbau der Norm', tbl(['Kapitel', 'Thema', 'Worum geht es?'], ISMS.ISO_KAP.map(r => el('tr', {}, r.map(x => el('td', {}, x))))),
+      el('h4', {}, 'Anhang A: 93 Maßnahmen in vier Themen'), tbl(['Nr.', 'Thema', 'Anzahl'], ISMS.ISO_THEMEN.map(r => el('tr', {}, r.map(x => el('td', {}, String(x))))))),
+    c);
+}
+function exportKonzept() {
+  const e = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const I = ISMS, sb = I.st().schutz;
+  const t = (head, rows) => `<table><tr>${head.map(h => `<th>${e(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  const qb = I.quote(['B']), qs = I.quote(['B', 'S']);
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Sicherheitskonzept – Klinik am Seepark</title><style>body{font:14px/1.45 system-ui,sans-serif;max-width:1000px;margin:30px auto;padding:0 16px;color:#111}h1{font-size:22px}h2{font-size:16px;margin:22px 0 6px;color:#0e7490}table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1f5f9}.m{color:#666;font-size:12px}</style></head><body>
+<h1>Sicherheitskonzept – Klinik am Seepark</h1><p class="m">Übung im IT-Simulator nach BSI IT-Grundschutz (200-2/200-3) und ISO/IEC 27001 · Simulationszeit ${hms(st().clock)}</p>
+<h2>1. Schutzbedarfsfeststellung – Anwendungen</h2>${t(['Nr.', 'Anwendung', 'Vertraulichkeit', 'Integrität', 'Verfügbarkeit'], I.APPS.map(a => [a.id, a.name, sb[a.id + 'v'] || '–', sb[a.id + 'i'] || '–', sb[a.id + 'a'] || '–']))}
+<h2>2. Schutzbedarf der IT-Systeme (Maximumprinzip) und Modellierung</h2>${t(['Zielobjekt', 'Vertraulichkeit', 'Integrität', 'Verfügbarkeit', 'Bausteine'], I.SYSTEMS.map(s => { const h = I.inherit(s); return [s.name + ' – ' + s.what, h.v.lv || '–', h.i.lv || '–', h.a.lv || '–', s.bs.join(', ')]; }))}
+<h2>3. IT-Grundschutz-Check</h2><p>Basis-Absicherung: ${qb.pct} % · Standard-Absicherung: ${qs.pct} %</p>${t(['Baustein', 'Stufe', 'Anforderung', 'Status', 'Nachweis / Begründung'], I.ALLREQ.map(r => { const s = I.reqStatus(r); return [r.b.id, r.lv, r.t, s.st || 'offen', (s.auto ? 'automatisch: ' : '') + (s.info || '')]; }))}
+<h2>4. Risikoanalyse (BSI-Standard 200-3)</h2>${t(['Gefährdung', 'Zielobjekt', 'Häufigkeit', 'Schadenshöhe', 'Risiko', 'Behandlung', 'Maßnahme'], I.GEF.map(g => { const r = I.riskOf(g); return [g.g + ' ' + g.name, g.obj, I.HAEUF[r.f], I.SCHADEN[r.d], I.KAT[r.kat], r.opt || '–', r.note || '']; }))}
+<h2>5. Erklärung zur Anwendbarkeit (ISO/IEC 27001, Auszug)</h2>${t(['Control', 'Maßnahme', 'Anwendbar', 'Begründung', 'Umsetzung'], I.CONTROLS.map(c => { const s = I.st().soa[c.a] || {}; return [c.a, c.t, s.use || 'ja', s.why || '', s.use === 'nein' ? '–' : I.controlStatus(c) || 'offen']; }))}
+</body></html>`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = 'Sicherheitskonzept-Seepark.html'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 /* ======================= Wissen ======================= */
 function wissen() {
   const c = (t, ...k) => card(t, ...k);
@@ -569,6 +713,7 @@ function wissen() {
     c('Virenschutz, EDR, XDR', ul([['Virenschutz', 'vergleicht Dateien mit bekannten Signaturen.'], ['EDR', 'beobachtet Verhalten (Word startet PowerShell, Zugriff auf LSASS, Massenverschlüsselung), kann Prozesse beenden und Geräte isolieren.'], ['XDR', 'verbindet EDR, Netz, E-Mail und Cloud zu einem Gesamtbild.']])),
     c('Härtung (Auswahl)', ul(['Nur nötige Dienste und Ports, Updates zeitnah einspielen', 'Starke Kennwörter, Kontosperrung, MFA – vor allem für Admins und Fernzugriff', 'Admin-Tiering: Domänen-Admins nur an Servern/Admin-PCs, LAPS für lokale Admins', 'Netzsegmentierung (Gäste, Medizingeräte, Verwaltung, DMZ), Egress-Filter', 'Switch-Schutz: Port Security, DHCP Snooping, Dynamic ARP Inspection, 802.1X', 'Office-Makros aus dem Internet blockieren, Schulung gegen Phishing', 'Knappe NTFS-Rechte (Prinzip der minimalen Rechte)', 'Backups nach 3-2-1, regelmäßig Wiederherstellung testen'])),
     c('Incident Response (NIST SP 800-61)', el('ol', { class: 'small' }, ['Vorbereitung – Notfallplan, Kontakte, Werkzeuge, Übungen', 'Erkennung und Analyse – Alarme bewerten, Umfang feststellen', 'Eindämmung – isolieren, Ports abschalten, Konten sperren', 'Beseitigung – Schadsoftware entfernen, Lücke schließen, Kennwörter ändern', 'Wiederherstellung – Backup, Systeme prüfen und freigeben', 'Nachbereitung – Lessons Learned, Bericht, Maßnahmen'].map(x => el('li', {}, x))), p('Beweise sichern, bevor man aufräumt (Protokolle, Speicherabbild) – sonst lässt sich der Weg des Angreifers nicht mehr nachvollziehen.', 'small muted')),
+    c('BSI IT-Grundschutz und ISO 27001', ul([['IT-Grundschutz', 'Methode des BSI: Schutzbedarf feststellen, Bausteine zuordnen, Anforderungen prüfen (Grundschutz-Check), bei hohem Schutzbedarf Risikoanalyse.'], ['ISO/IEC 27001', 'internationale Norm für ein ISMS: Risiken steuern, Maßnahmen aus Anhang A auswählen (Erklärung zur Anwendbarkeit), ständig verbessern (PDCA).'], ['Zusammenhang', 'Wer IT-Grundschutz umsetzt, erfüllt die ISO 27001 weitgehend – das BSI zertifiziert „ISO 27001 auf der Basis von IT-Grundschutz“.']]), el('button', { class: 'linkbtn', onclick: () => { U.tab = active() ? 'isms' : 'wissen'; if (!active()) toast('Erst das Sicherheits-Szenario laden.'); renderSec(); } }, '→ Reiter ISMS & Grundschutz')),
     c('Recht und Meldepflichten', ul([['DSGVO Art. 33', 'Datenpanne binnen 72 Stunden an die Aufsichtsbehörde melden.'], ['DSGVO Art. 34', 'bei hohem Risiko die Betroffenen informieren.'], ['DSGVO Art. 9', 'Gesundheitsdaten sind besonders schützenswert.'], ['BSI-Gesetz / NIS-2', 'Krankenhäuser ab einer bestimmten Größe müssen erhebliche Vorfälle dem BSI melden und Sicherheitsmaßnahmen nachweisen.'], ['StGB §§ 202a–c, 303a/b', 'Ausspähen von Daten, Datenveränderung, Computersabotage sind strafbar.']])));
 }
 

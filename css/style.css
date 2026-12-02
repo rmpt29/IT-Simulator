@@ -669,3 +669,29 @@ pre.code { background: var(--surface2, #f1f5f9); padding: 8px; border-radius: 8p
 .note { border-left: 3px solid var(--warn); padding: 4px 10px; margin: 6px 0; background: color-mix(in srgb, var(--warn) 8%, transparent); } .note p { margin: 4px 0; }
 .lesson.seclesson .num { background: color-mix(in srgb, #dc2626 14%, transparent); color: #dc2626; }
 @media (max-width: 980px) { .red-wrap { grid-template-columns: 1fr; } .red-right { position: static; } .kpis { grid-template-columns: repeat(2, 1fr); } .sec-grid { grid-template-columns: 1fr; } .score { grid-template-columns: 1fr; } }
+
+/* ISMS: BSI IT-Grundschutz und ISO 27001 */
+.linkbtn { background: none; border: none; color: var(--brand); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+.gs-layers { display: flex; flex-wrap: wrap; gap: 6px; }
+.gs-req { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.gs-req.auto { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.gs-head { display: flex; gap: 8px; align-items: flex-start; font-size: .86rem; }
+.gs-lv { font-weight: 800; font-size: .72rem; min-width: 20px; text-align: center; border-radius: 6px; padding: 1px 5px; background: var(--line); color: var(--text); }
+.lvb { display: inline-block; font-size: .74rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.lvb.lv-n, td.sb-cell.lv-n select { background: color-mix(in srgb, var(--ok) 18%, transparent); }
+.lvb.lv-h, td.sb-cell.lv-h select { background: color-mix(in srgb, var(--warn) 25%, transparent); }
+.lvb.lv-s, td.sb-cell.lv-s select { background: color-mix(in srgb, var(--danger) 25%, transparent); }
+.sb-table td.sb-cell { min-width: 150px; } .sb-table td.sb-cell div { margin-top: 4px; }
+.ok-t { color: var(--ok); } .bad-t { color: var(--danger); }
+.rmx { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: 1fr auto; gap: 4px; }
+.rmx-y { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: .75rem; color: var(--muted); }
+.rmx-x { grid-column: 2; text-align: center; font-size: .75rem; color: var(--muted); }
+.rmx-g { display: grid; grid-template-columns: 110px repeat(4, 1fr); gap: 3px; }
+.rmx-l { font-size: .72rem; color: var(--muted); display: flex; align-items: center; } .rmx-l.x { justify-content: center; text-align: center; }
+.rmx-c { min-height: 46px; border-radius: 6px; padding: 3px; display: flex; flex-wrap: wrap; gap: 3px; align-content: flex-start; }
+.rmx-c.ok { background: color-mix(in srgb, var(--ok) 25%, transparent); } .rmx-c.mid { background: color-mix(in srgb, var(--warn) 30%, transparent); }
+.rmx-c.high { background: color-mix(in srgb, #ea580c 40%, transparent); } .rmx-c.crit { background: color-mix(in srgb, var(--danger) 45%, transparent); }
+.rmx-c span { font-size: .7rem; font-weight: 700; background: var(--surface); border-radius: 5px; padding: 0 4px; }
+.pdca { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+.pdca div { border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; font-size: .8rem; } .pdca b { color: var(--brand); }
+@media (max-width: 700px) { .pdca { grid-template-columns: repeat(2, 1fr); } .rmx-g { grid-template-columns: 70px repeat(4, 1fr); } }
