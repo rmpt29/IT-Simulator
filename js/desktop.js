@@ -814,7 +814,7 @@ const GP_TREE = [
     { label: 'Windows-Einstellungen', children: [{ label: 'Sicherheitseinstellungen', children: [{ label: 'Kontorichtlinien', children: [{ label: 'Kennwortrichtlinie', key: 'Kennwortrichtlinie' }, { label: 'Kontosperrungsrichtlinie', key: 'Kontosperrungsrichtlinie' }] }] }] },
     { label: 'Administrative Vorlagen', children: [{ label: 'System', children: [{ label: 'Wechselmedienzugriff', key: 'Wechselmedienzugriff' }] }] }] }] },
   { label: 'Benutzerkonfiguration', children: [
-    { label: 'Richtlinien', children: [{ label: 'Administrative Vorlagen', children: [{ label: 'Systemsteuerung', children: [{ label: 'Anpassung', key: 'Anpassung' }] }, { label: 'Desktop', children: [{ label: 'Desktop', key: 'Desktop' }] }] }] },
+    { label: 'Richtlinien', children: [{ label: 'Administrative Vorlagen', children: [{ label: 'Systemsteuerung', children: [{ label: 'Anpassung', key: 'Anpassung' }] }, { label: 'Desktop', children: [{ label: 'Desktop', key: 'Desktop' }] }, { label: 'Microsoft Office', children: [{ label: 'Sicherheit', key: 'Office-Sicherheit' }] }] }] },
     { label: 'Einstellungen', children: [{ label: 'Windows-Einstellungen', children: [{ label: 'Laufwerkszuordnungen', key: '#drives' }] }, { label: 'Systemsteuerungseinstellungen', children: [{ label: 'Drucker', key: '#printers' }] }] }] },
 ];
 function gpoEditor(dir, g) {

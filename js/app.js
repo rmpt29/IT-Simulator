@@ -40,8 +40,8 @@ function iconInner(type) {
   return '';
 }
 const iconSvg = (type, size = 34) => `<svg viewBox="-30 -30 60 60" width="${size}" height="${size}" aria-hidden="true"><rect x="-28" y="-28" width="56" height="56" rx="14" fill="${TYPE_COLOR[type]}"/>${iconInner(type)}</svg>`;
-const ABBR = { Kerberos: 'KRB', Druck: 'RAW' };
-const PORTNAMES = { 53: 'DNS', 67: 'DHCP-Server', 68: 'DHCP-Client', 80: 'HTTP', 88: 'Kerberos', 389: 'LDAP', 445: 'SMB', 9100: 'RAW-Druck' };
+const ABBR = { Kerberos: 'KRB', Druck: 'RAW', Angriff: 'ATK', Exfil: 'EXF', Syslog: 'LOG' };
+const PORTNAMES = { 53: 'DNS', 67: 'DHCP-Server', 68: 'DHCP-Client', 80: 'HTTP', 88: 'Kerberos', 389: 'LDAP', 443: 'HTTPS', 445: 'SMB', 3389: 'RDP', 9100: 'RAW-Druck' };
 const chip = e => el('span', { class: 'chip', style: `background:${e.color}` }, e.proto);
 
 /* ---------- Zustand der Oberfläche ---------- */
@@ -61,7 +61,7 @@ function toast(msg, err) {
 function hint(t) { $('#hint').textContent = t || ''; }
 
 /* ---------- Seiten ---------- */
-const PAGES = ['start', 'labor', 'lernpfade', 'fehlersuche', 'wochenaufgabe', 'hardware', 'server', 'hilfe'];
+const PAGES = ['start', 'labor', 'lernpfade', 'fehlersuche', 'wochenaufgabe', 'hardware', 'sicherheit', 'server', 'hilfe'];
 function route() {
   const p = (location.hash || '#start').slice(1);
   const page = PAGES.includes(p) ? p : 'start';
@@ -73,6 +73,7 @@ function route() {
   if (page === 'wochenaufgabe') renderWeek();
   if (page === 'fehlersuche') renderTickets();
   if (page === 'hardware') setTimeout(() => window.SEEPARK.renderHW?.(), 0);
+  if (page === 'sicherheit') setTimeout(() => window.SEEPARK.renderSec?.(), 0);
 }
 window.addEventListener('hashchange', route);
 
@@ -119,9 +120,15 @@ function render() {
     if (d.type === 'firewall') sub = d.ifaces.map((f, i) => f.ip ? `${NET.fwIfName(d, i)} ${f.ip}` : null).filter(Boolean);
     if (!NET.isUp(d)) sub = [`⏻ ${d.hw?.state === 'fehler' ? 'Startfehler' : d.hw?.state === 'nostrom' ? 'kein Strom' : 'aus'}`, ...sub.slice(0, 1)];
     const badge = lvl[d.id] ? `<circle class="badge" cx="25" cy="-25" r="7" fill="${lvl[d.id] === 'err' ? '#dc2626' : '#d97706'}"/><text x="25" y="-21.5" text-anchor="middle" style="font:700 10px system-ui;fill:#fff">!</text>` : '';
+    const sec = d.sec || {};
+    if (sec.isolated) sub = ['⛔ isoliert', ...sub.slice(0, 1)];
+    if (sec.dos) sub = ['⚠ überlastet', ...sub];
+    const tileCol = d.role === 'attacker' ? '#b91c1c' : d.siem ? '#a16207' : TYPE_COLOR[d.type];
+    const hazard = sec.infected ? `<circle cx="25" cy="25" r="9" fill="#dc2626" class="badge"/><text x="25" y="29" text-anchor="middle" style="font:700 11px system-ui;fill:#fff">☣</text>` : '';
+    const role = d.role === 'attacker' ? `<text class="sub" y="-40" style="fill:#dc2626;font-weight:700">ANGREIFER</text>` : d.siem ? `<text class="sub" y="-40" style="fill:#a16207;font-weight:700">SIEM</text>` : '';
     const user = d.loggedIn ? `<circle cx="-25" cy="-25" r="7" fill="#16a34a" class="badge"/><path d="M-28.5-21.5a3.5 3.5 0 0 1 7 0M-25-25.5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0" stroke="#fff" stroke-width="1.4" fill="none"/>` : '';
-    g.innerHTML = `<rect class="ring" x="-35" y="-35" width="70" height="70" rx="18"/><rect class="tile" x="-28" y="-28" width="56" height="56" rx="14" fill="${TYPE_COLOR[d.type]}"/>${iconInner(d.type)}`
-      + `<text class="lbl" y="46">${esc(d.name)}</text>${sub.map((s, i) => `<text class="sub" y="${60 + i * 13}">${esc(s)}</text>`).join('')}${badge}${user}`;
+    g.innerHTML = `<rect class="ring" x="-35" y="-35" width="70" height="70" rx="18"/>${sec.isolated ? '<rect x="-38" y="-38" width="76" height="76" rx="20" fill="none" stroke="#dc2626" stroke-width="3" stroke-dasharray="6 5"/>' : ''}<rect class="tile" x="-28" y="-28" width="56" height="56" rx="14" fill="${tileCol}"/>${iconInner(d.type)}`
+      + `<text class="lbl" y="46">${esc(d.name)}</text>${sub.map((s, i) => `<text class="sub" y="${60 + i * 13}">${esc(s)}</text>`).join('')}${badge}${user}${hazard}${role}`;
     g.append(sv('title')); g.lastChild.textContent = `${d.name} (${NET.TYPES[d.type].label})`;
   }
   drawPark();
@@ -947,7 +954,7 @@ const LESSONS = [
     learn: ['APIPA-Adressen erkennen', 'Wann ein DHCP-Relay nötig ist'],
     task: 'Sorge dafür, dass CL-SL-01 wieder eine Adresse aus 192.168.20.0/24 bekommt. Teste mit ipconfig /renew.',
     solution: 'Am Router RT-01 fehlt an Gi0/1 die Helper-Adresse 192.168.10.10 (DHCP-Relay).' },
-  { title: 'Projekt: Haus C für die Radiologie', level: 'Projekt', src: null, cmds: [],
+  { title: 'Projekt: Haus C für die Radiologie', level: 'Projekt', src: null, cmds: [], okMsg: 'Super, Haus C ist am Netz!',
     intro: 'Die Radiologie zieht in Haus C und bekommt ein eigenes Netz 192.168.30.0/24.',
     learn: ['Ein Netz selbst planen, aufbauen und testen'],
     task: '1. Switch SW-HAUS-C und zwei PCs anlegen und verkabeln. 2. Den Switch an Port Gi0/2 von RT-01 anschließen, dort 192.168.30.1/24 und die Helper-Adresse 192.168.10.10 eintragen. 3. Auf DC01 einen DHCP-Bereich für 192.168.30.100–200 anlegen (Gateway 192.168.30.1, DNS 192.168.10.10, seepark.local). 4. Auf den PCs ipconfig /renew und ping DC01. Dann „Prüfen“ klicken.',
@@ -1010,14 +1017,56 @@ const LESSONS = [
       const alias = F.rules.some(r => r.iface === 2 && !r.disabled && r.action === 'pass' && r.dst && r.dst.value === 'SERVER_LAN');
       return [[!F.draft, 'Alle Änderungen sind angewendet'], [login, 's.yilmaz kann sich an CL-ST2-01 anmelden (DC01 erreichbar)'], [intra, 'Haus B erreicht das Intranet (INTRA01)'], [portal, 'Haus B erreicht das Internet (Portal)'], [noPc, 'Haus B erreicht den IT-PC 192.168.10.100 NICHT'], [alias, 'Eine Regel auf HAUSB nutzt den Alias SERVER_LAN']];
     } },
+  { group: 'IT-Sicherheit', preset: 'sicherheit', title: 'Portscan: Was sieht ein Angreifer von außen?', level: 'Einstieg', src: 'ANGREIFER', cmds: ['nmap 203.0.113.2'],
+    intro: 'Der Angreifer im Internet klopft an alle typischen Ports der Klinik-Firewall. Rote Pakete sind Angriffe.',
+    learn: ['Offen, geschlossen, gefiltert: was ein Portscan verrät', 'Nur die Port-Weiterleitung (Webseite) ist von außen offen', 'Jeder Versuch landet im Firewall-Protokoll'] },
+  { group: 'IT-Sicherheit', preset: 'sicherheit', title: 'Ping-Sweep an der offenen Netzwerkdose', level: 'Einstieg', src: 'GAST-LAPTOP', cmds: ['nmap -sn 192.168.20.0/24'],
+    intro: 'Ein fremder Laptop steckt in einer Dose in Haus B und bekommt per DHCP eine Adresse. Von innen sieht er sofort alle Geräte.',
+    learn: ['Warum ungenutzte Dosen ein Risiko sind', 'Gäste gehören in ein eigenes Netz', 'Port Security und 802.1X am Switch'] },
+  { group: 'IT-Sicherheit', preset: 'sicherheit', title: 'Password Spraying gegen die Domäne', level: 'Grundlagen', src: 'GAST-LAPTOP', cmds: ['spray DC01 Sommer2026!'],
+    intro: 'Der Laptop probiert ein einziges häufiges Kennwort bei allen Domänenkonten – und landet einen Treffer.',
+    learn: ['Kerberos-Fehlversuche (Ereignis 4771) und warum Spraying die Sperrschwelle umgeht', 'Schwache Kennwörter und Wortlisten', 'MFA macht ein erratenes Kennwort wertlos'] },
+  { group: 'IT-Sicherheit', preset: 'sicherheit', title: 'Phishing: Rechnung.docm', level: 'Grundlagen', src: 'ANGREIFER', cmds: ['phish m.becker', 'phish m.becker --neu'],
+    intro: 'Zweimal dieselbe Mail: Die bekannte Schadsoftware fängt der Virenschutz ab, die neue Variante nicht. Danach meldet sich der Trojaner beim Angreifer (C2).',
+    learn: ['Signaturbasierter Virenschutz und seine Grenzen', 'Command and Control: Verbindung von innen nach außen', 'Gegenmittel: Makro-GPO, EDR, Egress-Filter, Schulung'] },
+  { group: 'IT-Sicherheit', preset: 'sicherheit', title: 'ARP-Spoofing: Mann in der Mitte', level: 'Aufbau', src: 'GAST-LAPTOP', cmds: ['arpspoof CL-ST2-01 192.168.20.1'],
+    intro: 'Der Laptop behauptet per ARP, das Gateway zu sein. CL-ST2-01 glaubt das und schickt allen Verkehr über ihn.',
+    learn: ['ARP hat keine Echtheitsprüfung', 'Erkennen mit arp -a', 'Schutz: Dynamic ARP Inspection am Switch, Verschlüsselung'] },
+  { group: 'IT-Sicherheit', preset: 'sicherheit', title: 'SQL-Injection auf der Webseite', level: 'Aufbau', src: 'ANGREIFER', cmds: ['sqlmap http://203.0.113.2/login.php'],
+    intro: 'Über ein Eingabefeld der öffentlichen Webseite liest der Angreifer die ganze Datenbank aus – durch die Firewall hindurch, denn Port 80 ist ja erlaubt.',
+    learn: ['Eine Firewall schützt nicht vor Fehlern in erlaubten Diensten', 'Warum die Webseite in der DMZ steht', 'IPS als Sofortmaßnahme, Update als Lösung, DSGVO-Meldepflicht'] },
+  { group: 'IT-Sicherheit', preset: 'sicherheit', title: 'Übung: IDS einschalten und den Scan erkennen', level: 'Übung', src: null, cmds: [],
+    intro: 'Bisher sieht niemand die Angriffe. Schalte das IDS auf der Firewall ein, binde die Firewall an das SIEM an und erkenne den Portscan.',
+    learn: ['IDS/IPS auf der Firewall', 'Syslog an das SIEM', 'Alarm-Triage'],
+    task: 'Seite IT-Sicherheit → IDS/IPS: einschalten, Schnittstelle WAN, „Syslog an SIEM“. Dann im Labor bei ANGREIFER „nmap 203.0.113.2“ ausführen (oder im Reiter Red Team). Im SIEM den Alarm „ET SCAN Nmap SYN-Portscan“ auf „bestätigt“ setzen. Dann „Prüfen“.',
+    okMsg: 'Stark – der Scan ist erkannt und eingestuft!',
+    verify: () => { const fw = host('FW-01'), I = fw.fw.ids || {}; const a = (window.SEC?.st().alerts || []).find(x => x.key === '2000001' && x.status === 'bestätigt'); return [[!!I.on && !!I.ifaces?.[0], 'IDS ist an und überwacht WAN'], [!!fw.fw.syslog, 'Syslog an das SIEM ist an'], [!!a, 'Portscan-Alarm ist als „bestätigt“ eingestuft']]; } },
+  { group: 'IT-Sicherheit', preset: 'sicherheit', title: 'Übung: Konten absichern', level: 'Übung', src: null, cmds: [],
+    intro: 'Das Password Spraying war erfolgreich. Sorge dafür, dass es nicht wieder klappt.',
+    learn: ['Kennwort zurücksetzen', 'Kontosperrung per GPO', 'Erfolg testen'],
+    task: 'Seite IT-Sicherheit → Endpunkte & Konten: Kennwörter von k.wagner und p.neumann zurücksetzen. Kontosperrung (höchstens 10) per GPO auf Domänenebene – in der GPMC oder mit dem Schnell-Knopf unter Netz & Domäne. Dann „Prüfen“.',
+    okMsg: 'Die Konten sind sicher!',
+    verify: () => { const dir = dirDC(); const weak = dir.users.filter(u => u.weakPw).map(u => u.sam); const thr = window.SEC?.lockoutThreshold() || 0; const words = window.SEC?.WORDLIST || []; const fail = probe(() => words.every(w => !qcmd('GAST-LAPTOP', 'spray DC01 ' + w).out.some(l => l.includes('GÜLTIG')))); return [[!weak.length, `Keine Konten mit schwachem Kennwort${weak.length ? ' (noch: ' + weak.join(', ') + ')' : ''}`], [thr > 0 && thr <= 10, 'Kontosperrung nach höchstens 10 Fehlversuchen'], [fail, 'Spraying mit der ganzen Wortliste findet nichts mehr']]; } },
+  { group: 'IT-Sicherheit', preset: 'sicherheit', title: 'Übung: IPS gegen SQL-Injection', level: 'Übung', src: null, cmds: [],
+    intro: 'Bis das Update der Webanwendung kommt, soll das IPS die SQL-Injection abfangen – die Webseite muss aber erreichbar bleiben.',
+    learn: ['IDS- und IPS-Modus', 'Aktion „drop“', 'Kein Kollateralschaden'],
+    task: 'IT-Sicherheit → IDS/IPS: einschalten, Modus IPS, Signatur sid 2000004 auf „drop“. Testen: ANGREIFER „sqlmap http://203.0.113.2/login.php“, HOMEOFFICE „start http://203.0.113.2“. Dann „Prüfen“.',
+    okMsg: 'Das IPS hält die Angriffe ab, die Webseite läuft!',
+    verify: () => { const I = host('FW-01').fw.ids || {}; const blocked = probe(() => { qcmd('ANGREIFER', 'sqlmap http://203.0.113.2/login.php'); return window.SEC?.st().outcome?.kind === 'blocked'; }); const web = probe(() => qcmd('HOMEOFFICE', 'start http://203.0.113.2').out.some(l => l.includes('200 OK'))); return [[!!I.on && I.mode === 'ips', 'IPS-Modus ist aktiv'], [blocked, 'SQL-Injection wird verworfen'], [web, 'Die Webseite ist von außen erreichbar']]; } },
+  { group: 'IT-Sicherheit', preset: 'sicherheit', title: 'Projekt: Egress-Filter gegen Trojaner', level: 'Projekt', src: null, cmds: [],
+    intro: 'Ein Trojaner muss seinen Steuerserver erreichen. Schränke den ausgehenden Verkehr von LAN und Haus B so ein, dass nur noch Web (HTTP) und Ping hinausdürfen und DNS nur vom DC – ohne dass die Klinik etwas merkt.',
+    learn: ['Ausgehende Regeln (Egress)', 'Reihenfolge der Regeln', 'Testen, ob alles noch geht'],
+    task: 'Firewall FW-01 → Regeln → LAN und HAUSB: erlauben interne Netze, DNS nur von 192.168.10.10, TCP 80, ICMP, danach alles sperren; die alten „überallhin“-Regeln deaktivieren. Änderungen anwenden. (Abkürzung: IT-Sicherheit → Netz & Domäne → Egress-Filter.) Dann „Prüfen“.',
+    okMsg: 'Trojaner erreichen ihren Steuerserver nicht mehr!',
+    verify: () => { const F = host('FW-01').fw; const c2 = probe(() => { qcmd('ANGREIFER', 'phish s.yilmaz --neu'); return !(window.SEC?.st().loot.sessions || []).includes('CL-SL-01'); }); const c2b = probe(() => { qcmd('ANGREIFER', 'phish m.becker --neu'); return !(window.SEC?.st().loot.sessions || []).includes('CL-ST1-01'); }); const portal = probe(() => T.http('CL-ST2-01', 'http://portal')[1]()); const intra = probe(() => T.http('CL-ST1-01', 'http://intranet')[1]()); const login = probe(() => T.login('CL-ST2-01', 's.yilmaz')[1]()); return [[!F.draft, 'Alle Änderungen sind angewendet'], [c2b, 'Trojaner im LAN erreicht den Angreifer nicht'], [c2, 'Trojaner in Haus B erreicht den Angreifer nicht'], [portal, 'Haus B erreicht das Portal im Internet'], [intra, 'Das LAN erreicht das Intranet'], [login, 'Anmeldung in Haus B funktioniert']]; } },
 ];
 function renderLessons() {
   const box = $('#lessons');
   let grp = null;
   LESSONS.forEach((L, i) => {
     const g = L.group || 'Netzwerk und Windows Server';
-    if (g !== grp) { grp = g; box.append(el('h2', { class: 'lesson-group' }, g === 'Firewall' ? '▦ Firewall' : g, el('span', { class: 'muted small' }, g === 'Firewall' ? ' · Vorlage „Klinik mit Firewall und DMZ“' : ' · Vorlage „Klinik gesamt“'))); }
-    box.append(el('article', { class: 'card lesson' + (L.group === 'Firewall' ? ' fwlesson' : '') },
+    if (g !== grp) { grp = g; box.append(el('h2', { class: 'lesson-group' }, g === 'Firewall' ? '▦ Firewall' : g === 'IT-Sicherheit' ? '🛡 IT-Sicherheit' : g, el('span', { class: 'muted small' }, g === 'Firewall' ? ' · Vorlage „Klinik mit Firewall und DMZ“' : g === 'IT-Sicherheit' ? ' · Vorlage „Sicherheits-Szenario“ · weiter geht es auf der Seite IT-Sicherheit' : ' · Vorlage „Klinik gesamt“'))); }
+    box.append(el('article', { class: 'card lesson' + (L.group === 'Firewall' ? ' fwlesson' : L.group === 'IT-Sicherheit' ? ' seclesson' : '') },
     el('div', { class: 'num' }, i + 1), el('h3', {}, L.title), el('p', { class: 'small', style: 'margin:0' }, L.intro),
     el('ul', {}, L.learn.map(x => el('li', {}, x))),
     el('div', { class: 'meta' }, el('span', { class: 'tag' }, L.level), el('button', { class: 'primary', onclick: () => startLesson(L) }, 'Starten'))));
@@ -1054,7 +1103,7 @@ function showLessonBox(L, ran) {
   if (L.verify) acts.append(el('button', { class: 'primary', onclick: () => {
     const res = L.verify(); const ok = res.every(r => r[0]);
     const ul = el('ul', { class: 'issues', style: 'margin-top:8px' }, res.map(([o, t]) => el('li', {}, el('span', { class: 'dot ' + (o ? 'ok' : 'err') }), t)));
-    $('.lesson-res', b)?.remove(); b.append(el('div', { class: 'lesson-res' }, ul, ok ? el('p', {}, el('b', {}, 'Super, Haus C ist am Netz!')) : null));
+    $('.lesson-res', b)?.remove(); b.append(el('div', { class: 'lesson-res' }, ul, ok ? el('p', {}, el('b', {}, L.okMsg || 'Geschafft – alle Prüfungen bestanden!')) : null));
   } }, 'Prüfen'));
   if (L.solution && ran) acts.append(el('button', { onclick: e => { e.target.replaceWith(el('p', { class: 'small', style: 'margin:4px 0 0' }, el('b', {}, 'Lösung: '), L.solution)); } }, 'Lösung zeigen'));
   acts.append(el('button', { onclick: () => { b.hidden = true; ui.lesson = null; } }, 'Schließen'));

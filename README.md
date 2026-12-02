@@ -58,6 +58,19 @@ Clients treten der Domäne bei, melden sich mit Kerberos an, bekommen GPOs, verb
 - **Strom und LEDs**: Netzkabel an der Steckdosenleiste ein- und ausstecken, Einschalter, Power-, Festplatten-, Link- und Aktivitäts-LEDs, redundante Server-Netzteile
 - **Gekoppelt mit dem Labor**: Switch-Ports zeigen die Kabel aus dem Labor und blinken bei Verkehr; ausgeschaltete oder nicht startende Geräte sind im Labor offline
 
+### IT-Sicherheit: Red Team und Blue Team
+Eigene Seite mit dem **Sicherheits-Szenario**: Angreifer im Internet, ein fremder Laptop an einer offenen Netzwerkdose, SIEM-Server, IDS/IPS auf der Firewall. Alle Angriffe sind reine Simulation im Browser – es entsteht kein echter Angriffscode.
+
+- **Red Team**: Angriffskarten nach MITRE ATT&CK – Portscan, Ping-Sweep, Password Spraying, Phishing mit Makro, SQL-Injection, ARP-Spoofing, fremder DHCP-Server, Anmeldedaten abgreifen, Lateral Movement (PsExec), Ransomware, Datenabfluss über DNS, SYN-Flood. Ausführen mit Ergebnis-Konsole oder im Labor mit sichtbaren roten Paketen; Ziele mit Punkten und „Spuren“ im SIEM
+- **SIEM** (angelehnt an Wazuh/Splunk): Log-Quellen (Agents, Firewall-Syslog, Switches), Ereignissuche mit Windows-Ereignis-IDs (4625, 4771, 4740, 4688, 4663 …), Korrelationsregeln, Alarm-Triage, Dashboard
+- **IDS/IPS** (angelehnt an Suricata): Signaturen in Suricata-Schreibweise, eigene Regeln, IDS- oder IPS-Modus, überwachte Schnittstellen, Fehlalarme (z. B. durch den eigenen Schwachstellenscanner)
+- **Abwehr**: Virenschutz, EDR (melden/blockieren), Isolieren und Bereinigen, Kennwort-Reset, Kontosperrung und Makro-Sperre per GPO, MFA, Admin-Tiering, DHCP Snooping, Dynamic ARP Inspection, Port abschalten, Egress-Filter, Webanwendung patchen, Backup und Wiederherstellung
+- **Schwachstellenscan** mit Härtungsgrad
+- **Übungen**: 9 Blue-Team-Vorfälle (Stufe 1–5) und 2 Red-Team-Aufträge, funktional geprüft (der Angriff wird im Hintergrund wiederholt und muss scheitern)
+- **Red gegen Blue**: Runden-Duell mit Aktionspunkten und Punktestand
+- **Vorfallbericht** nach NIST SP 800-61 mit DSGVO-Meldepflicht (Art. 33/34), Export als HTML
+- **Wissen**: Schutzziele, Kill Chain, ATT&CK, IDS/IPS, SIEM/SOC, EDR, Härtung, Incident Response, Recht
+
 ### Firewall (angelehnt an pfSense)
 - Schnittstellen WAN, LAN, OPT1 und OPT2 (umbenennbar, z. B. DMZ)
 - Regeln je Eingangsschnittstelle, von oben nach unten, sonst Standard-Sperrregel
@@ -74,9 +87,10 @@ Clients treten der Domäne bei, melden sich mit Kerberos an, bekommen GPOs, verb
 |---|---|
 | **Start** | Intranet der Klinik mit Systemstatus aus dem Labor |
 | **Netzwerk-Labor** | Der Simulator |
-| **Lernpfade** | 23 geführte Lektionen, davon 10 zur Firewall, mit automatisch geprüften Übungen und Projekten |
+| **Lernpfade** | 33 geführte Lektionen (10 zur Firewall, 10 zur IT-Sicherheit) mit automatisch geprüften Übungen und Projekten |
 | **Fehlersuche** | 23 Störungstickets in fünf Schwierigkeitsstufen (15 Netzwerk/Server, 8 Firewall). Geprüft wird die Funktion, nicht ein bestimmter Lösungsweg |
 | **Hardware** | Werkstatt mit Explosionszeichnung, Bauteiltausch, Strom und LEDs |
+| **IT-Sicherheit** | Red Team und Blue Team: Angriffe, SIEM, IDS/IPS, Abwehr, Übungen, Duell, Vorfallbericht |
 | **Wochenaufgabe** | Einen frisch installierten Windows Server Tag für Tag einrichten. 34 Erfolgskontrollen werden automatisch abgehakt |
 | **Server & Dienste** | Server und IP-Adressplan aus dem Labor sowie die Soll-Konfiguration des Szenarios |
 | **Hilfe** | Bedienung, Befehle, Farben der Pakete |
@@ -84,6 +98,7 @@ Clients treten der Domäne bei, melden sich mit Kerberos an, bekommen GPOs, verb
 ### Vorlagen
 - **Klinik gesamt**: Haus A und Haus B mit Router, DC01, Intranet-Server, Clients und Druckern
 - **Klinik mit Firewall und DMZ**: wie oben, mit Firewall, DMZ-Webserver und „Internet“
+- **Sicherheits-Szenario**: wie die Firewall-Vorlage, dazu Angreifer, Gast-Laptop und SIEM01
 - **Testumgebung**: das Szenario der Woche, fertig eingerichtet
 - **Wochenaufgabe**: frisch installierter Server und Client
 - **Leeres Netz**
@@ -99,6 +114,8 @@ js/net.js         Engine: Geräte, Routing, Protokolle, Active Directory, Rechte
 js/app.js         Oberfläche: Labor, Simulation, Konsole, Browser, Lernpfade, Tickets, Wochenaufgabe
 js/desktop.js     Server-Verwaltung und Firewall-Weboberfläche
 js/hardware.js    Hardware-Werkstatt: Explosionszeichnung, Bauteile, Strom und LEDs
+js/sec-engine.js  IT-Sicherheit (Engine): Angriffe, IDS/IPS, SIEM, Abwehr, Schwachstellenscan
+js/security.js    IT-Sicherheit (Oberfläche): Red Team, SIEM, IDS, Übungen, Duell, Vorfallbericht
 ```
 
 Reines HTML, CSS und JavaScript ohne Frameworks und ohne Build-Schritt. Die Engine (`js/net.js`) hängt nicht vom Browser ab und lässt sich auch mit einer JavaScript-Laufzeit wie `gjs` oder Node testen.
@@ -115,4 +132,5 @@ Die Klinik am Seepark führt eine Windows-Domäne ein (`seepark.local`, DC01 mit
 
 - Kennwörter werden in der Simulation nur gegen Richtlinien geprüft und nie gespeichert.
 - Vereinfachungen: kein IPv6, keine VLANs, nur ein Domänencontroller, Kerberos und LDAP verkürzt dargestellt.
-- Windows Server, Active Directory und pfSense sind Marken ihrer jeweiligen Inhaber. Dieses Projekt steht in keiner Verbindung zu ihnen und bildet nur die Abläufe zu Lernzwecken nach.
+- Die Angriffe sind vereinfachte Nachbildungen zu Lernzwecken und funktionieren nur im Simulator. Echte Angriffe auf fremde Systeme sind ohne Auftrag strafbar.
+- Windows Server, Active Directory, pfSense, Suricata, Wazuh, Splunk, Greenbone/OpenVAS und MITRE ATT&CK sind Marken ihrer jeweiligen Inhaber. Dieses Projekt steht in keiner Verbindung zu ihnen und bildet nur die Abläufe zu Lernzwecken nach.

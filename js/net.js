@@ -13,6 +13,7 @@ const TYPES = {
 const COLORS = {
   ARP: '#94a3b8', ICMP: '#8b5cf6', DNS: '#0d9488', DHCP: '#f59e0b', TCP: '#3b82f6',
   HTTP: '#2563eb', SMB: '#16a34a', Kerberos: '#db2777', LDAP: '#0891b2', Druck: '#b45309',
+  Angriff: '#dc2626', Scan: '#f43f5e', C2: '#991b1b', Exfil: '#be123c', Syslog: '#ca8a04',
 };
 const BC = 'FF:FF:FF:FF:FF:FF';
 const RIGHTS = { full: 'Vollzugriff', modify: 'Ändern', read: 'Lesen' };
@@ -28,10 +29,13 @@ const GP_SETTINGS = [
   { id: 'usbDeny', side: 'c', folder: 'Wechselmedienzugriff', path: 'Computerkonfiguration › Richtlinien › Administrative Vorlagen › System › Wechselmedienzugriff', name: 'Alle Wechselmedienklassen: Jeglichen Zugriff verweigern', kind: 'state', help: 'Sperrt USB-Sticks und andere Wechseldatenträger auf den Computern im Gültigkeitsbereich.' },
   { id: 'saverTimeout', side: 'u', folder: 'Anpassung', path: 'Benutzerkonfiguration › Richtlinien › Administrative Vorlagen › Systemsteuerung › Anpassung', name: 'Zeitlimit für Bildschirmschoner', kind: 'number', unit: 'Sekunden', help: 'Nach so vielen Sekunden ohne Eingabe startet der Bildschirmschoner (z. B. 600 = 10 Minuten).' },
   { id: 'saverSecure', side: 'u', folder: 'Anpassung', path: 'Benutzerkonfiguration › Richtlinien › Administrative Vorlagen › Systemsteuerung › Anpassung', name: 'Kennwortschutz für den Bildschirmschoner', kind: 'state', help: 'Zum Beenden des Bildschirmschoners muss das Kennwort eingegeben werden. Zusammen mit dem Zeitlimit ergibt das die Bildschirmsperre.' },
+  { id: 'macroBlock', side: 'u', folder: 'Office-Sicherheit', path: 'Benutzerkonfiguration › Richtlinien › Administrative Vorlagen › Microsoft Office › Sicherheit', name: 'Ausführung von Makros in Office-Dateien aus dem Internet blockieren', kind: 'state', help: 'Makros in Dokumenten aus E-Mails oder dem Internet werden nicht ausgeführt. Das stoppt einen der häufigsten Angriffswege (Phishing mit „Rechnung.docm“).' },
   { id: 'wallpaper', side: 'u', folder: 'Desktop', path: 'Benutzerkonfiguration › Richtlinien › Administrative Vorlagen › Desktop › Desktop', name: 'Desktophintergrund', kind: 'text', placeholder: '\\\\DC01\\Abteilungen\\hintergrund.jpg', help: 'Legt ein einheitliches Hintergrundbild fest. Der Pfad muss für alle Benutzer lesbar sein.' },
 ];
 
 let S = { devices: [], links: [], zones: [], seq: 1 };
+/* Erweiterungspunkte (z. B. für das Modul IT-Sicherheit) */
+const HOOKS = {};
 const byId = id => S.devices.find(d => d.id === id);
 const byName = n => S.devices.find(d => d.name.toLowerCase() === String(n).toLowerCase());
 const uid = p => p + (S.seq++);
@@ -507,10 +511,14 @@ function ipSend(sim, src, dstIP, pkt) {
   let dstN = ip2n(dstIP);
   if (dstN === null) { sim.fail(src, `Ungültige Zieladresse „${dstIP}“`, 'Eine IPv4-Adresse besteht aus vier Zahlen von 0 bis 255, getrennt durch Punkte.'); return { ok: false }; }
   if (!isUp(src)) { sim.fail(src, `${src.name} ist ausgeschaltet`, `${src.name} hat keinen Strom, ist ausgeschaltet oder startet nicht (Hardware-Werkstatt). Ein ausgeschaltetes Gerät sendet nichts.`); return { ok: false }; }
+  if (src.sec?.isolated && !pkt.allowIsolated) { sim.fail(src, `${src.name} ist isoliert`, `${src.name} wurde vom Blue Team vom Netz isoliert (EDR). Nur die Verbindung zur Sicherheitskonsole bleibt bestehen. Erst nach der Bereinigung wieder freigeben.`); return { ok: false }; }
   let cur = src, ttl = isL3(src) ? 255 : 128, srcIP = pkt.srcIP, first = true;
   const trail = [];
   for (let n = 0; n < 24; n++) {
-    if (hasIP(cur, dstN)) return { ok: true, dev: cur, ttl, trail, srcSeen: srcIP || firstIP(src) };
+    if (hasIP(cur, dstN)) {
+      if (cur !== src && cur.sec?.isolated) { sim.fail(cur, `${cur.name} ist isoliert`, `${cur.name} wurde vom Netz isoliert und nimmt keine Pakete an.`); return { ok: false }; }
+      return { ok: true, dev: cur, ttl, trail, srcSeen: srcIP || firstIP(src) };
+    }
     if (!first) {
       if (!isL3(cur)) { sim.fail(cur, `${cur.name} leitet keine Pakete weiter`, `Das Paket für ${dstIP} ist bei ${cur.name} gelandet, weil es als Gateway eingetragen ist. ${cur.name} ist aber kein Router und verwirft es. Prüfe das Standardgateway des Absenders.`); return { ok: false }; }
       ttl--;
@@ -546,6 +554,8 @@ function ipSend(sim, src, dstIP, pkt) {
     trail.push({ dev: tgt.dev, ip: tf.ip });
     cur = tgt.dev; first = false;
     if (cur.type === 'firewall') {
+      /* IDS/IPS (z. B. Suricata) sitzt auf der Schnittstelle vor dem Paketfilter und sieht auch Pakete, die die Firewall später sperrt */
+      if (HOOKS.inspect && HOOKS.inspect(sim, cur, tgt.idx, pkt, srcIP, dstIP) === 'drop') return { ok: false, blocked: true, ips: true };
       const res = fwInbound(sim, cur, tgt.idx, { srcIP, dstIP, proto: pkt.proto, sport: pkt.sport, dport: pkt.dport });
       if (!res.ok) return { ok: false, blocked: true };
       if (res.dstIP && res.dstIP !== dstIP) { dstIP = res.dstIP; dstN = ip2n(dstIP); }
@@ -558,6 +568,9 @@ function ipSend(sim, src, dstIP, pkt) {
 
 function portOpen(dev, port) {
   const s = dev.services || {};
+  if (dev.sec?.dos && (port === 80 || port === 443)) return false;
+  if (dev.role === 'attacker' && [80, 443, 53, 4444].includes(port)) return true;
+  if (port === 3389) return !!dev.rdp;
   switch (port) {
     case 53: return !!s.dns?.on;
     case 80: return !!s.web?.on || dev.type === 'firewall';
@@ -1075,6 +1088,7 @@ function runCommand(sim, d, line) {
   if (!isUp(d) && !/^(cls|clear)$/i.test(raw)) { sim.print(`${d.name} ist ausgeschaltet oder startet nicht.`, d.hw?.reason ? `Grund: ${d.hw.reason}` : '', 'Öffne die Hardware-Werkstatt: Strom anschließen, einschalten und Bauteile prüfen.'); return; }
   const [cmd0, ...args] = raw.split(/\s+/); const cmd = cmd0.toLowerCase(); const a1 = (args[0] || '').toLowerCase();
   if (cmd === 'cls' || cmd === 'clear') { sim.clear = true; return; }
+  if (HOOKS.command && HOOKS.command(sim, d, raw)) return;
   if ((cmd === 'help' || cmd === '?' || cmd === 'hilfe') && d.type !== 'firewall') { sim.print(...HELP[d.type === 'router' ? 'router' : d.type === 'switch' ? 'switch' : 'host']); if (d.type === 'server') sim.print(...HELP.server); return; }
   if (d.type === 'switch') {
     if (cmd === 'show' && a1 === 'mac') {
@@ -1489,7 +1503,7 @@ function presetFirewall() {
 function presetEmpty() { S = { devices: [], links: [], zones: [], seq: 1 }; }
 const PRESETS = { klinik: presetKlinik, firewall: presetFirewall, test: presetTest, woche: presetWoche, leer: presetEmpty };
 
-function serialize() { return JSON.stringify({ app: 'seepark-netz', v: 2, devices: S.devices, links: S.links, zones: S.zones, seq: S.seq }); }
+function serialize() { return JSON.stringify({ app: 'seepark-netz', v: 2, devices: S.devices, links: S.links, zones: S.zones, seq: S.seq, sec: S.sec || null }); }
 function load(obj) {
   if (!obj || !Array.isArray(obj.devices) || !Array.isArray(obj.links)) throw new Error('Keine gültige Netzwerk-Datei.');
   if (obj.v !== 2) throw new Error('Die Datei stammt aus einer älteren Version des Labors und kann nicht geladen werden.');
@@ -1504,9 +1518,11 @@ function load(obj) {
     }
   });
   S = { devices: obj.devices, links: obj.links, zones: obj.zones || [], seq: Math.max(obj.seq || 1, 1000) };
+  if (obj.sec) S.sec = obj.sec;
 }
 
 return {
+  HOOKS, portOpen, ipSend, tcpConnect, eph, sameNet, setHost, silentDhcp, fwDefaults, scenarioDC, presetFirewall,
   TYPES, COLORS, RIGHTS, RANK, SPECIALS, GP_SETTINGS, ALL_TOOLS, state: () => S, byId, byName, uid, ip2n, n2ip, parsePrefix, maskStr, sameNet, makeDevice, connect,
   isUp, isL3, FW_IF, fwRule, fwIfName, fwRuleText, fwSpecText, isPrivate,
   removeDevice, removeLink, neighbor, linkAt, l2Endpoints, firstIP, isHost, Sim, runCommand, ipconfigText, routeTable, dhcp, release, check, PRESETS,

@@ -20,6 +20,7 @@
     <a href="#fehlersuche" data-page="fehlersuche">Fehlersuche</a>
     <a href="#wochenaufgabe" data-page="wochenaufgabe">Wochenaufgabe</a>
     <a href="#hardware" data-page="hardware">Hardware</a>
+    <a href="#sicherheit" data-page="sicherheit">IT-Sicherheit</a>
     <a href="#server" data-page="server">Server &amp; Dienste</a>
     <a href="#hilfe" data-page="hilfe">Hilfe</a>
   </nav>
@@ -99,6 +100,7 @@
       <select id="preset">
         <option value="klinik">Klinik gesamt (2 Netze)</option>
         <option value="firewall">Klinik mit Firewall und DMZ</option>
+        <option value="sicherheit">Sicherheits-Szenario (Angreifer, SIEM, IDS)</option>
         <option value="test">Testumgebung (fertig eingerichtet)</option>
         <option value="woche">Wochenaufgabe: frischer Server</option>
         <option value="leer">Leeres Netz</option>
@@ -158,7 +160,7 @@
 <section id="page-lernpfade" class="page" hidden>
   <div class="wrap">
     <h1>Lernpfade</h1>
-    <p class="lead">Jeder Lernpfad lädt das Klinik-Netz, startet einen Vorgang und zeigt ihn Paket für Paket. Unten im Labor erklärt jeder Schritt, was gerade passiert. Mit „Pause“ und „Schritt“ gehst du in deinem Tempo durch. Der zweite Teil behandelt die Firewall: Regeln, Zustandstabelle, DMZ, NAT und Port-Weiterleitung – mit zwei Übungen, die automatisch geprüft werden.</p>
+    <p class="lead">Jeder Lernpfad lädt das Klinik-Netz, startet einen Vorgang und zeigt ihn Paket für Paket. Unten im Labor erklärt jeder Schritt, was gerade passiert. Mit „Pause“ und „Schritt“ gehst du in deinem Tempo durch. Der zweite Teil behandelt die Firewall: Regeln, Zustandstabelle, DMZ, NAT und Port-Weiterleitung – mit zwei Übungen, die automatisch geprüft werden. Der dritte Teil führt in die IT-Sicherheit ein: Angriffe sehen, erkennen und abwehren – weiter geht es dann auf der Seite IT-Sicherheit.</p>
     <div class="lessons" id="lessons"></div>
   </div>
 </section>
@@ -197,6 +199,11 @@
     <div class="hw-stage"><svg id="hw-svg" preserveAspectRatio="xMidYMid meet"></svg><div id="hw-gizmo" title="Ziehen: drehen · Klick auf eine Richtung: Ansicht"><svg viewBox="0 0 120 120" width="120" height="120"></svg><div class="gz-foot"><button id="hw-gizmo-home" title="Grundansicht (Isometrie)">⌂</button><span id="hw-gizmo-info"></span></div></div></div>
   </div>
   <aside class="hw-right" id="hw-panel"></aside>
+</section>
+
+<!-- ================= IT-SICHERHEIT ================= -->
+<section id="page-sicherheit" class="page" hidden>
+  <div class="wrap sec-wrap" id="sec-root"></div>
 </section>
 
 <!-- ================= SERVER ================= -->
@@ -366,6 +373,17 @@
         </ul>
       </article>
       <article class="card wide">
+        <h3>IT-Sicherheit (Red Team und Blue Team)</h3>
+        <ul class="steps">
+          <li>Seite <b>IT-Sicherheit</b> → „Sicherheits-Szenario laden“ (oder Vorlage im Labor). Dazu kommen <b>ANGREIFER</b> im Internet, <b>GAST-LAPTOP</b> an einer offenen Dose in Haus B und der Server <b>SIEM01</b>. Alle Angriffe sind reine Simulation.</li>
+          <li><b>Red Team:</b> Angriffskarten (Portscan, Ping-Sweep, Password Spraying, Phishing, SQL-Injection, ARP-Spoofing, fremder DHCP, Anmeldedaten abgreifen, PsExec, Ransomware, DNS-Tunnel, SYN-Flood) – „Ausführen“ oder „▶ Im Labor“ mit sichtbaren roten Paketen. In der Konsole der Angreifer zeigt <code>help</code> alle Befehle.</li>
+          <li><b>SIEM:</b> Alarme mit Triage (bestätigt/Fehlalarm), Ereignissuche (<code>eid:4771 src:192.168.20.102</code>), Dashboard, Korrelationsregeln, Log-Quellen (Agents, Firewall-Syslog).</li>
+          <li><b>IDS/IPS</b> auf der Firewall: Schnittstellen wählen, Modus IDS (melden) oder IPS („drop“ verwirft), Signaturen in Suricata-Schreibweise bearbeiten und eigene anlegen.</li>
+          <li><b>Abwehr:</b> Virenschutz, EDR, Isolieren, Bereinigen, Kennwörter zurücksetzen, Switch-Schutz (DHCP Snooping, DAI, Port abschalten), Egress-Filter, Kontosperrung, Makro-GPO, MFA, Admin-Tiering, Backup und Wiederherstellung.</li>
+          <li><b>Schwachstellenscan</b> mit Härtungsgrad, neun <b>Blue-Team-Übungen</b> (Stufe 1–5) und zwei Red-Team-Aufträge mit automatischer Prüfung, <b>Red gegen Blue</b> als Runden-Duell mit Punkten, <b>Vorfallbericht</b> nach NIST mit DSGVO-Meldepflicht (Export als HTML).</li>
+        </ul>
+      </article>
+      <article class="card wide">
         <h3>Farben der Pakete</h3>
         <div class="legend big" id="legend-help"></div>
         <p class="small muted">Das Labor speichert dein Netz automatisch in diesem Browser. Mit „Exportieren“ sicherst du es als Datei und kannst es weitergeben.</p>
@@ -377,8 +395,10 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="js/net.js"></script>
+<script src="js/sec-engine.js"></script>
 <script src="js/app.js"></script>
 <script src="js/desktop.js"></script>
 <script src="js/hardware.js"></script>
+<script src="js/security.js"></script>
 </body>
 </html>
