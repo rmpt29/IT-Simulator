@@ -588,7 +588,7 @@ function memberList(items, onAdd, onRemove, fixedNote) {
   const draw = () => {
     box.innerHTML = '';
     box.append(el('div', { class: 'pick-list short' }, items().length ? items().map(n => el('div', { class: 'pick' + (sel === n ? ' sel' : ''), onclick: () => { sel = n; draw(); } }, ico('group'), el('span', {}, n))) : el('p', { class: 'muted small pad' }, 'Keine Einträge.')),
-      fixedNote ? el('p', { class: 'tiny muted' }, fixedNote) : null,
+      fixedNote ? el('p', { class: 'tiny muted' }, fixedNote) : '',
       el('div', { class: 'row' }, btn('Hinzufügen…', () => onAdd(draw)), btn('Entfernen', () => { if (!sel) return; onRemove(sel); sel = null; draw(); }, { disabled: !sel })));
   };
   draw(); return box;
@@ -741,7 +741,7 @@ function toolGPMC(main, d) {
       !isLink ? btn('GPO löschen', () => { if (g.builtin) { alertBox('Nicht empfohlen', 'Die Default-Richtlinien bleiben in dieser Simulation erhalten.'); return; } confirmBox('GPO löschen', `„${g.name}“ und alle Verknüpfungen löschen?`, () => { dir.gpos = dir.gpos.filter(x => x !== g); Object.keys(dir.links).forEach(k => { dir.links[k] = dir.links[k].filter(x => x !== g.id); }); G.node = 'gpos'; commit('GPO gelöscht'); }); }, { danger: true }) : null),
       tabs([['scope', 'Bereich'], ['details', 'Details'], ['set', 'Einstellungen']], G.tab, k => { G.tab = k; renderTool(); }));
     if (G.tab === 'scope') {
-      right.append(el('b', { class: 'small' }, 'Verknüpfungen'), el('ul', { class: 'small' }, linksOf(dir, g, dom).map(x => el('li', {}, x))), linksOf(dir, g, dom).length ? null : el('p', { class: 'small muted' }, 'Nicht verknüpft – das GPO wirkt nirgends.'),
+      right.append(el('b', { class: 'small' }, 'Verknüpfungen'), el('ul', { class: 'small' }, linksOf(dir, g, dom).map(x => el('li', {}, x))), linksOf(dir, g, dom).length ? '' : el('p', { class: 'small muted' }, 'Nicht verknüpft – das GPO wirkt nirgends.'),
         el('b', { class: 'small' }, 'Sicherheitsfilterung'), el('p', { class: 'tiny muted' }, 'Die Einstellungen dieses GPOs gelten nur für folgende Gruppen, Benutzer und Computer:'),
         memberList(() => g.filter, redraw => pickPrincipal(dir, nm => { if (!g.filter.includes(nm)) g.filter.push(nm); X.changed(false); redraw(); }, { title: 'Sicherheitsfilterung' }), nm => { g.filter = g.filter.filter(x => x !== nm); X.changed(false); }));
     } else if (G.tab === 'details') {

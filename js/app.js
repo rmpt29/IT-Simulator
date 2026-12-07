@@ -173,10 +173,12 @@ function addDevice(type, x, y) {
 let drag = null;
 const capture = e => { try { G.svg.setPointerCapture(e.pointerId); } catch { /* kein echter Zeiger */ } };
 function bindCanvas() {
+  let lastDown = null;
   G.svg.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     hidePktMenu();
     const devEl = e.target.closest('.dev'), linkEl = e.target.closest('.link');
+    lastDown = { id: devEl ? devEl.dataset.id : null, t: Date.now() };
     const zEl = e.target.closest('.zone-hit, .zone-lbl, .zone-rs');
     const p = toWorld(e.clientX, e.clientY);
     if (devEl) { onDevice(NET.byId(devEl.dataset.id), e, p); return; }
@@ -226,8 +228,12 @@ function bindCanvas() {
   G.svg.addEventListener('pointerup', end);
   G.svg.addEventListener('pointercancel', end);
   G.svg.addEventListener('dblclick', e => {
-    const devEl = e.target.closest('.dev'); if (!devEl) return;
-    const d = NET.byId(devEl.dataset.id);
+    // Beim ersten Klick wird das Gerät neu gezeichnet; der Doppelklick landet dann auf dem SVG.
+    // Deshalb das Gerät aus dem letzten pointerdown nehmen.
+    const devEl = e.target.closest('.dev');
+    const id = devEl ? devEl.dataset.id : (lastDown && Date.now() - lastDown.t < 700 ? lastDown.id : null);
+    if (!id) return;
+    const d = NET.byId(id);
     if (d && d.type === 'server' && window.SEEPARK.openServer) window.SEEPARK.openServer(d);
     if (d && d.type === 'firewall' && window.SEEPARK.openFirewall) window.SEEPARK.openFirewall(d);
   });

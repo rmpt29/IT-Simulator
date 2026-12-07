@@ -16,6 +16,8 @@ Alles läuft offline in einem normalen Browser. Es gibt keine Installation, kein
    ```
 2. `index.html` im Browser öffnen (Firefox, Chrome, Edge …).
 
+Beim ersten Besuch bietet die Seite einen **Rundgang** an. Er zeigt Schritt für Schritt, wo was ist (Weiter mit Klick oder `→`, Abbrechen mit `Esc`). Über den Knopf **? Rundgang** oben rechts startet jederzeit der Rundgang zur aktuellen Seite, auf der Hilfe-Seite stehen alle Rundgänge: Überblick, Netzwerk-Labor (mit Mitmach-Schritten), Serververwaltung, Lernpfade/Fehlersuche/Wochenaufgabe, Hardware-Werkstatt und IT-Sicherheit.
+
 Das Labor speichert den aktuellen Stand im Browser (`localStorage`). Netze lassen sich über **Exportieren / Importieren** als `.json` weitergeben.
 
 ---
@@ -118,6 +120,7 @@ js/hardware.js    Hardware-Werkstatt: Explosionszeichnung, Bauteile, Strom und L
 js/sec-engine.js  IT-Sicherheit (Engine): Angriffe, IDS/IPS, SIEM, Abwehr, Schwachstellenscan
 js/isms.js        ISMS-Logik: Schutzbedarf, Grundschutz-Check, Risikoanalyse (BSI 200-3), ISO 27001
 js/security.js    IT-Sicherheit (Oberfläche): Red Team, SIEM, IDS, Übungen, Duell, Vorfallbericht, ISMS
+js/tour.js        Rundgänge: geführte Einführung mit hervorgehobenen Stellen und Mitmach-Schritten
 ```
 
 Reines HTML, CSS und JavaScript ohne Frameworks und ohne Build-Schritt. Die Engine (`js/net.js`) hängt nicht vom Browser ab und lässt sich auch mit einer JavaScript-Laufzeit wie `gjs` oder Node testen.
